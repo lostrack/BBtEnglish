@@ -40,4 +40,25 @@ export const icons = {
   list: (s) => svg(`<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>`, s),
   userPlus: (s) => svg(`<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>`, s),
   settings: (s) => svg(`<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`, s),
+  sun: (s) => svg(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>`, s),
+  moon: (s) => svg(`<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`, s),
+  crest: (size = 38) => `
+<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+  <rect x="1" y="1" width="38" height="38" rx="13" fill="url(#bbtGrad)" stroke="rgba(243,209,133,0.58)" stroke-width="1.5"/>
+  <path d="M7 29C12 21 20 14 33 10" stroke="rgba(243,209,133,0.22)" stroke-width="1.4" stroke-linecap="round"/>
+  <circle cx="30" cy="10" r="2.2" fill="#F3D185"/>
+  <text x="19" y="26.5" text-anchor="middle" fill="#FFFFFF" font-family="Poppins, sans-serif" font-weight="700" font-size="18.5" letter-spacing="-0.03em">B</text>
+  <defs>
+    <linearGradient id="bbtGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E4378"/>
+      <stop offset="1" stop-color="#0D1E3B"/>
+    </linearGradient>
+  </defs>
+</svg>`.trim(),
+  motifRings: () => `
+<svg class="motif-rings" viewBox="0 0 320 220" fill="none" aria-hidden="true">
+  <circle cx="270" cy="30" r="145" stroke="currentColor" stroke-width="1.2"/>
+  <circle cx="270" cy="30" r="102" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 7"/>
+  <circle cx="270" cy="30" r="58" stroke="currentColor" stroke-width="1.2"/>
+</svg>`.trim(),
 };

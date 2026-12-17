@@ -17,7 +17,10 @@ import {
 import { renderStudentDrawer } from './components/studentDrawer.js';
 import { renderLoginGate } from './components/loginGate.js';
 
+const THEME_KEY = 'bbt_english_theme_v1';
+
 const ui = {
+  theme: localStorage.getItem(THEME_KEY) || 'light',
   teacherRoute: 'overview',
   studentRoute: 'student-home',
   delegateGroupId: null,
@@ -157,7 +160,7 @@ function renderSidebar() {
     <div class="sidebar-backdrop ${ui.mobileMenuOpen ? 'is-open' : ''}" data-close-mobile-menu></div>
     <aside class="sidebar ${ui.mobileMenuOpen ? 'is-open' : ''}" aria-label="Ana menü">
       <div class="sidebar-brand">
-        <div class="brand-monogram">B</div>
+        <div class="brand-crest">${icons.crest(38)}</div>
         <div>
           <div class="brand-title">BBT English</div>
           <div class="brand-subtitle">${isTeacher ? escapeHTML(store.state.teacherName) : 'Çalışma Paneli'}</div>
@@ -284,6 +287,16 @@ function renderTopbar() {
         `
             : ''
         }
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          data-toggle-theme
+          title="Göz dostu gündüz/gece temasını değiştir"
+          aria-label="Tema değiştir"
+        >
+          ${ui.theme === 'dark' ? icons.sun(15) : icons.moon(15)}
+          <span class="theme-toggle-label">${ui.theme === 'dark' ? 'Gündüz' : 'Gece'}</span>
+        </button>
       </div>
     </header>
   `;
@@ -483,9 +496,17 @@ function exportAttendanceCSV() {
 // --- Event Delegation ---
 document.addEventListener('click', (e) => {
   const target = e.target.closest(
-    '[data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-toggle-studied]'
   );
   if (!target) return;
+
+  if (target.hasAttribute('data-toggle-theme')) {
+    ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(THEME_KEY, ui.theme);
+    document.documentElement.setAttribute('data-theme', ui.theme);
+    render();
+    return;
+  }
 
   if (target.hasAttribute('data-nav')) {
     ui.teacherRoute = target.getAttribute('data-nav');
@@ -794,7 +815,9 @@ document.addEventListener('click', (e) => {
         const btn = document.querySelector(`[data-speak-triplet="${vid}"]`);
         if (btn && btn.classList.contains('audio-btn')) {
           btn.classList.toggle('is-playing', playing);
-          btn.innerHTML = `${icons.volume(16)} ${playing ? 'Dinleniyor...' : 'UK Telaffuz (V1-V2-V3)'}`;
+          btn.innerHTML = playing
+            ? `<span class="audio-bars"><span></span><span></span><span></span></span> Dinleniyor...`
+            : `${icons.volume(16)} UK Telaffuz (V1-V2-V3)`;
         }
       });
     }
@@ -1045,5 +1068,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+document.documentElement.setAttribute('data-theme', ui.theme);
 store.subscribe(render);
 render();
