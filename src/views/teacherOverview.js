@@ -189,7 +189,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
                     <span style="font-size:var(--text-sm);font-weight:600;color:var(--ink-primary);">${escapeHTML(g.name)}</span>
-                    <span class="tabular" style="font-size:var(--text-xs);font-weight:700;color:var(--navy-800);">%${g.average}</span>
+                    <span class="tabular" style="font-size:var(--text-xs);font-weight:700;color:var(--ink-primary);">%${g.average}</span>
                   </div>
                   <div class="progress-track" style="height:8px;">
                     <div class="progress-fill ${getProgressTone(g.average)}" style="width:${g.average}%"></div>

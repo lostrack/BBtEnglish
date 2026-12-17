@@ -43,6 +43,7 @@ export function renderStudentHomeView(studentId) {
 
   return `
     <section class="student-home-banner">
+      ${icons.motifRings()}
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           ${groups
@@ -502,57 +503,61 @@ export function renderStudentVerbsStudio(studentId, studioState) {
         ? renderVerbListMode(student, activeDeck, listSearch)
         : `
       <div class="studio-shell">
-        <div class="verb-stage ${animClass}" data-stage-verb="${currentVerb.id}">
-          <div class="verb-stage-top">
-            <span class="stage-group-tag">${escapeHTML(groupObj?.name || '')}</span>
-            <span class="stage-counter">Kart ${cardPos + 1} / ${activeDeck.length}</span>
-          </div>
-
-          <div class="verb-hero-row">
-            <div>
-              <p class="verb-specimen">${escapeHTML(currentVerb.v1)}</p>
-              <p class="verb-tr">${escapeHTML(currentVerb.tr)}</p>
+        <div class="verb-deck-wrap">
+          <div class="verb-stage ${animClass}" data-stage-verb="${currentVerb.id}">
+            ${icons.motifRings()}
+            <div class="verb-stage-top">
+              <span class="stage-group-tag">${escapeHTML(groupObj?.name || '')}</span>
+              <span class="stage-counter">Kart ${cardPos + 1} / ${activeDeck.length}</span>
             </div>
-            <button
-              type="button"
-              class="audio-btn ${isAudioPlaying ? 'is-playing' : ''}"
-              data-speak-triplet="${currentVerb.id}"
-              title="İngiliz aksanıyla (en-GB) 3 halini dinle"
-            >
-              ${icons.volume(16)} ${isAudioPlaying ? 'Dinleniyor...' : 'UK Telaffuz (V1-V2-V3)'}
-            </button>
-          </div>
 
-          ${
-            mode === 'flashcard'
-              ? renderFlashcardBody(currentVerb, revealed)
-              : renderDrillBody(currentVerb, drillV2, drillV3, drillResult)
-          }
+            <div class="verb-hero-row">
+              <div>
+                <p class="verb-specimen">${escapeHTML(currentVerb.v1)}</p>
+                <p class="verb-tr">${escapeHTML(currentVerb.tr)}</p>
+              </div>
+              <button
+                type="button"
+                class="audio-btn ${isAudioPlaying ? 'is-playing' : ''}"
+                data-speak-triplet="${currentVerb.id}"
+                title="İngiliz aksanıyla (en-GB) 3 halini dinle"
+              >
+                ${
+                  isAudioPlaying
+                    ? `<span class="audio-bars"><span></span><span></span><span></span></span> Dinleniyor...`
+                    : `${icons.volume(16)} UK Telaffuz (V1-V2-V3)`
+                }
+              </button>
+            </div>
+
+            ${
+              mode === 'flashcard'
+                ? renderFlashcardBody(currentVerb, revealed)
+                : renderDrillBody(currentVerb, drillV2, drillV3, drillResult)
+            }
+          </div>
         </div>
 
-        <aside style="display:flex;flex-direction:column;gap:16px;">
+        <aside style="display:flex;flex-direction:column;gap:18px;">
           <div class="panel">
             <div class="panel-header">
               <div>
                 <h2 class="panel-title">Çalışma Özeti</h2>
                 <p class="panel-subtitle">Toplam ${stats.total} düzensiz fiil</p>
               </div>
-              <span class="tabular" style="font-size:1.1rem;font-weight:700;color:var(--navy-900);">%${stats.percent}</span>
             </div>
-            <div class="panel-body" style="display:flex;flex-direction:column;gap:13px;">
-              <div class="progress-track" style="height:9px;">
-                <div class="progress-fill ${stats.percent >= 80 ? 'high' : stats.percent >= 50 ? 'mid' : 'low'}" style="width:${stats.percent}%"></div>
-              </div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:16px;">
+              ${renderMasteryRing(stats)}
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
-                <div style="padding:9px 6px;background:var(--present-bg);border:1px solid var(--present-border);border-radius:12px;">
+                <div style="padding:10px 6px;background:var(--present-bg);border:1px solid var(--present-border);border-radius:14px;">
                   <div class="tabular" style="font-weight:700;color:var(--present);">${stats.mastered}</div>
                   <div style="font-size:0.72rem;color:var(--present);">Pekişti</div>
                 </div>
-                <div style="padding:9px 6px;background:var(--late-bg);border:1px solid var(--late-border);border-radius:12px;">
+                <div style="padding:10px 6px;background:var(--late-bg);border:1px solid var(--late-border);border-radius:14px;">
                   <div class="tabular" style="font-weight:700;color:var(--late);">${stats.review}</div>
                   <div style="font-size:0.72rem;color:var(--late);">Tekrar</div>
                 </div>
-                <div style="padding:9px 6px;background:var(--canvas);border:1px solid var(--border);border-radius:12px;">
+                <div style="padding:10px 6px;background:var(--canvas);border:1px solid var(--border);border-radius:14px;">
                   <div class="tabular" style="font-weight:700;color:var(--ink-secondary);">${stats.untouched}</div>
                   <div style="font-size:0.72rem;color:var(--ink-muted);">Yeni</div>
                 </div>
@@ -560,9 +565,9 @@ export function renderStudentVerbsStudio(studentId, studioState) {
 
               ${
                 sessionTotal > 0
-                  ? `<div style="padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:var(--text-xs);">
+                  ? `<div style="padding-top:11px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:var(--text-xs);">
                       <span style="color:var(--ink-secondary);">Bu oturum</span>
-                      <span class="tabular" style="font-weight:700;color:var(--navy-900);">${sessionCorrect} / ${sessionTotal} doğru</span>
+                      <span class="tabular" style="font-weight:700;color:var(--ink-primary);">${sessionCorrect} / ${sessionTotal} doğru</span>
                     </div>`
                   : ''
               }
@@ -597,30 +602,61 @@ export function renderStudentVerbsStudio(studentId, studioState) {
   `;
 }
 
+function renderMasteryRing(stats) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - stats.percent / 100);
+  return `
+    <div class="mastery-ring-wrap">
+      <svg class="mastery-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+        <circle class="mastery-ring-track" cx="42" cy="42" r="${r}" />
+        <circle class="mastery-ring-arc" cx="42" cy="42" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />
+        <text class="mastery-ring-text tabular" x="42" y="47" text-anchor="middle">%${stats.percent}</text>
+      </svg>
+      <div>
+        <div style="font-size:var(--text-sm);font-weight:700;color:var(--ink-primary);">${stats.mastered} / ${stats.total} fiil</div>
+        <div style="font-size:var(--text-xs);color:var(--ink-secondary);margin-top:2px;">
+          ${stats.accuracy > 0 ? `Doğruluk oranı %${stats.accuracy}` : 'Çalışmaya başladığında güncellenir'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderFlashcardBody(verb, revealed) {
   return `
     <div class="verb-forms-grid">
       <button type="button" class="verb-form-box is-clickable" data-speak-word="${escapeHTML(verb.v1)}" title="Dinle">
-        <div class="verb-form-label"><span>V1 · Base</span> ${icons.volume(13)}</div>
-        <div class="verb-form-word">${escapeHTML(verb.v1)}</div>
+        <div class="verb-form-inner">
+          <div class="verb-form-label"><span>V1 · Base</span> ${icons.volume(13)}</div>
+          <div class="verb-form-word">${escapeHTML(verb.v1)}</div>
+        </div>
       </button>
       ${
         revealed
           ? `<button type="button" class="verb-form-box is-clickable is-revealed" data-speak-word="${escapeHTML(verb.v1 === 'read' ? 'red' : verb.v2)}" title="Dinle">
-              <div class="verb-form-label"><span>V2 · Past</span> ${icons.volume(13)}</div>
-              <div class="verb-form-word">${escapeHTML(verb.v2)}</div>
+              <div class="verb-form-inner">
+                <div class="verb-form-label"><span>V2 · Past</span> ${icons.volume(13)}</div>
+                <div class="verb-form-word">${escapeHTML(verb.v2)}</div>
+              </div>
             </button>
             <button type="button" class="verb-form-box is-clickable is-revealed" data-speak-word="${escapeHTML(verb.v1 === 'read' ? 'red' : verb.v3)}" title="Dinle">
-              <div class="verb-form-label"><span>V3 · Participle</span> ${icons.volume(13)}</div>
-              <div class="verb-form-word">${escapeHTML(verb.v3)}</div>
+              <div class="verb-form-inner">
+                <div class="verb-form-label"><span>V3 · Participle</span> ${icons.volume(13)}</div>
+                <div class="verb-form-word">${escapeHTML(verb.v3)}</div>
+              </div>
             </button>`
           : `<button type="button" class="verb-form-box is-clickable" data-studio-reveal>
-              <div class="verb-form-label"><span>V2 · Past</span></div>
-              <div class="verb-form-word"><span class="verb-form-hidden">Görmek için tıkla</span></div>
+              <div class="verb-form-inner">
+                <div class="verb-form-label"><span>V2 · Past</span></div>
+                <div class="verb-form-word"><span class="verb-form-hidden">Görmek için tıkla</span></div>
+              </div>
             </button>
             <button type="button" class="verb-form-box is-clickable" data-studio-reveal>
-              <div class="verb-form-label"><span>V3 · Participle</span></div>
-              <div class="verb-form-word"><span class="verb-form-hidden">Görmek için tıkla</span></div>
+              <div class="verb-form-inner">
+                <div class="verb-form-label"><span>V3 · Participle</span></div>
+                <div class="verb-form-word"><span class="verb-form-hidden">Görmek için tıkla</span></div>
+              </div>
             </button>`
       }
     </div>
@@ -771,7 +807,7 @@ function renderVerbListMode(student, deckIds, listSearch = '') {
                       const badgeText = m.status === 'mastered' ? 'Pekişti' : m.status === 'review' ? 'Tekrar' : 'Yeni';
                       return `
                         <tr>
-                          <td style="font-weight:700;color:var(--navy-950);">${escapeHTML(v.v1)}</td>
+                          <td style="font-weight:700;color:var(--ink-primary);">${escapeHTML(v.v1)}</td>
                           <td style="font-weight:500;">${escapeHTML(v.v2)}</td>
                           <td style="font-weight:500;">${escapeHTML(v.v3)}</td>
                           <td style="color:var(--ink-secondary);">${escapeHTML(v.tr)}</td>
