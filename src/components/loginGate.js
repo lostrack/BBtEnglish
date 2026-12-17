@@ -12,11 +12,12 @@ export function renderLoginGate({ loginTab = 'student', errorMsg = '', allowClos
   return `
     <div class="login-gate" role="dialog" aria-modal="true" aria-label="BBT English Giriş Ekranı">
       <section class="login-editorial">
-        <div style="display:flex;align-items:center;gap:11px;">
-          <div class="brand-monogram">B</div>
+        ${icons.motifRings()}
+        <div style="display:flex;align-items:center;gap:12px;position:relative;z-index:1;">
+          <div class="brand-crest">${icons.crest(40)}</div>
           <div>
             <div class="brand-title">BBT English</div>
-            <div class="brand-subtitle">Grup, Yoklama & İlerleme Stüdyosu</div>
+            <div class="brand-subtitle">Grup, Yoklama & Çalışma Stüdyosu</div>
           </div>
         </div>
 
