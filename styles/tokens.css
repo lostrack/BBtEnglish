@@ -1,0 +1,125 @@
+:root {
+  /* Cohesive Modern Lacivert & Crisp Alabaster Palette */
+  --navy-950: #0B1A30;
+  --navy-900: #112645;
+  --navy-800: #183661;
+  --navy-700: #214980;
+  --navy-600: #2D5EA0;
+  --navy-100: #E4EDF8;
+  --navy-50: #EEF4FB;
+
+  --canvas: #F1F5FA;
+  --surface: #FFFFFF;
+  --surface-subtle: #EBF0F7;
+
+  /* Tinted Navy-Ink Neutrals */
+  --ink-primary: #0D1B2E;
+  --ink-secondary: #435570;
+  --ink-muted: #61738E;
+  --ink-on-navy: #F4F8FD;
+  --ink-on-navy-muted: #A2B7D4;
+
+  /* Crisper, Clearly Defined Contours */
+  --border: #C9D5E6;
+  --border-strong: #AABBD3;
+  --border-navy: rgba(255, 255, 255, 0.14);
+
+  /* Semantic States (Balanced, Harmonious Contrast) */
+  --present: #0F704D;
+  --present-bg: #E5F5EE;
+  --present-border: #A8DEC6;
+
+  --absent: #B42C2C;
+  --absent-bg: #FDEAEA;
+  --absent-border: #F0B4B4;
+
+  --late: #9C5D00;
+  --late-bg: #FEF4E2;
+  --late-border: #EFCF96;
+
+  --excused: #204F8E;
+  --excused-bg: #E7F0FA;
+  --excused-border: #B5D0F0;
+
+  /* Warm Brass Accent */
+  --brass: #CFA044;
+  --brass-soft: rgba(207, 160, 68, 0.16);
+
+  /* Typography — Poppins Throughout */
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.925rem;
+  --text-md: 1.05rem;
+  --text-lg: 1.325rem;
+  --text-xl: 1.55rem;
+
+  /* Smoother Oval / Pill Radii */
+  --radius-xs: 8px;
+  --radius-sm: 11px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-full: 999px;
+
+  /* Crisp Subtle Depth */
+  --shadow-xs: 0 1px 2px rgba(11, 26, 48, 0.05);
+  --shadow-sm: 0 4px 14px rgba(11, 26, 48, 0.07), 0 1px 3px rgba(11, 26, 48, 0.05);
+  --shadow-md: 0 14px 36px rgba(11, 26, 48, 0.15), 0 2px 8px rgba(11, 26, 48, 0.06);
+
+  /* Layout */
+  --sidebar-w: 254px;
+  --topbar-h: 64px;
+
+  /* Smooth Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 160ms;
+  --dur-base: 230ms;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.52;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--navy-800);
+  color: var(--ink-on-navy);
+}
+
+input, button, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  caret-color: var(--navy-700);
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--navy-600);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
