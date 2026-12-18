@@ -100,9 +100,9 @@ export function renderHelpView(ui) {
           <h3 class="card-title">Kurulum Adımları</h3>
           <p class="card-subtitle">Telefonunuza göre aşağıdan iPhone veya Android sekmesini seçin.</p>
         </div>
-        <div class="mode-tabs" role="tablist">
-          <button type="button" class="mode-tab ${platform === 'ios' ? 'is-active' : ''}" data-help-platform="ios">iPhone / iPad (Safari)</button>
-          <button type="button" class="mode-tab ${platform === 'android' ? 'is-active' : ''}" data-help-platform="android">Android (Chrome)</button>
+        <div class="mode-tabs mode-tabs-2" role="tablist">
+          <button type="button" class="mode-tab ${platform === 'ios' ? 'is-active' : ''}" data-help-platform="ios">iPhone · Safari</button>
+          <button type="button" class="mode-tab ${platform === 'android' ? 'is-active' : ''}" data-help-platform="android">Android · Chrome</button>
         </div>
       </div>
       ${platform === 'ios' ? iosSteps : androidSteps}

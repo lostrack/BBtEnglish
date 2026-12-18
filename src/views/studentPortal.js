@@ -124,6 +124,20 @@ export function renderStudentHomeView(studentId, { checkinMsg = null, checkinCod
         </div>
       </button>
 
+      <button type="button" class="study-launch-card" data-student-nav="student-grammar">
+        <div>
+          <div class="study-launch-icon">${icons.layers(20)}</div>
+          <h3 class="study-launch-title" style="margin-top:12px;">BBT Konu Kartları</h3>
+          <p class="study-launch-desc">
+            Intransitive Verbs (45), Stative Verbs (-ing almayanlar) ve 10 Temel Zarf · British sesli örnek & mini test.
+          </p>
+        </div>
+        <div class="study-launch-foot">
+          <span>3 ders özeti · Sesli</span>
+          <span>Konuları aç ${icons.chevronRight(14)}</span>
+        </div>
+      </button>
+
       <button type="button" class="study-launch-card" data-student-nav="student-notes">
         <div>
           <div class="study-launch-icon">${icons.note(20)}</div>
