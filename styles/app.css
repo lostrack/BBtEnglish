@@ -1891,6 +1891,173 @@
   color: var(--ink-primary);
 }
 
+/* ---------- Live 15s QR Board, Student Check-In, Notes Grid, Camera Scanner & Mobile Nav ---------- */
+.live-qr-board {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.85fr);
+  gap: 24px;
+  align-items: center;
+  background: linear-gradient(148deg, #0B1B36 0%, #142E58 58%, #1C3F78 100%);
+  color: #FFFFFF;
+  border-radius: 28px;
+  padding: 28px 30px;
+  margin-bottom: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--shadow-navy), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.live-qr-board > :not(.motif-rings) {
+  position: relative;
+  z-index: 1;
+}
+
+.live-pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: var(--radius-full);
+  background: rgba(76, 212, 158, 0.18);
+  border: 1px solid rgba(76, 212, 158, 0.4);
+  color: #8FF0C8;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.live-checkin-card .live-pulse-badge {
+  background: var(--present-bg);
+  border-color: var(--present-border);
+  color: var(--present);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: liveBlink 1.3s ease-in-out infinite;
+}
+
+@keyframes liveBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.live-qr-code-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  max-width: 390px;
+}
+
+.live-code-digits {
+  font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.live-qr-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.qr-frame {
+  background: #FFFFFF;
+  padding: 12px;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px rgba(4, 10, 22, 0.32);
+  display: grid;
+  place-items: center;
+}
+
+.live-feed-box {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.live-checkin-card {
+  background: var(--surface);
+  border: 2px solid var(--present-border);
+  border-radius: 24px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 18px;
+}
+
+.note-card {
+  margin-top: 0 !important;
+}
+
+/* Camera QR Scanner Modal */
+.scanner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(8, 18, 36, 0.65);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.scanner-box {
+  width: min(410px, 100%);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+.scanner-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #081222;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.scanner-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scanner-frame {
+  position: absolute;
+  inset: 18%;
+  border: 2.5px solid rgba(243, 209, 133, 0.85);
+  border-radius: 16px;
+  box-shadow: 0 0 0 999px rgba(8, 18, 36, 0.35);
+  pointer-events: none;
+}
+
+/* Mobile Bottom Tab Navigation (hidden on desktop) */
+.mobile-bottom-nav {
+  display: none;
+}
+
 /* ---------- Toast & Empty State ---------- */
 .toast-region {
   position: fixed;
@@ -1958,7 +2125,7 @@
 @media (max-width: 880px) {
   .app-shell {
     grid-template-columns: 1fr;
-    padding: 10px 12px 24px;
+    padding: 10px 12px calc(86px + env(safe-area-inset-bottom));
     gap: 12px;
   }
   .sidebar {
@@ -1984,6 +2151,42 @@
   .mobile-menu-btn {
     display: inline-flex;
   }
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 40;
+    background: var(--surface-topbar);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1.5px solid var(--border);
+    border-radius: 22px;
+    padding: 6px 4px;
+    box-shadow: var(--shadow-md);
+  }
+  .mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 0.67rem;
+    font-weight: 600;
+    border-radius: 14px;
+    cursor: pointer;
+    min-height: 46px;
+  }
+  .mobile-tab.is-active {
+    background: var(--navy-100);
+    color: var(--ink-primary);
+  }
   .topbar {
     top: 10px;
     padding: 0 14px;
@@ -1996,10 +2199,60 @@
     display: none;
   }
   .search-input {
-    width: 145px;
+    width: 130px;
   }
   .search-input:focus {
-    width: 175px;
+    width: 165px;
+  }
+  .live-qr-board {
+    grid-template-columns: 1fr;
+    padding: 22px 20px;
+  }
+  .live-qr-code-strip {
+    max-width: 100%;
+  }
+  /* Mobile-friendly stacked attendance rows */
+  .responsive-table thead {
+    display: none;
+  }
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table td {
+    display: block;
+    width: 100%;
+  }
+  .responsive-table tbody tr {
+    padding: 14px 16px;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .responsive-table td {
+    padding: 5px 0;
+    border-bottom: none;
+    text-align: left !important;
+  }
+  .responsive-table td[data-label="No"] {
+    display: none;
+  }
+  .att-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .att-btn {
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .inline-note-input {
+    width: 100%;
+    border-color: var(--border);
+    background: var(--canvas);
+  }
+  .student-home-banner {
+    padding: 22px 20px;
+  }
+  .verb-stage {
+    padding: 22px 20px;
   }
   .verb-forms-grid,
   .drill-inputs,
@@ -2013,5 +2266,10 @@
     padding: 32px 24px;
     border-right: none;
     border-bottom: 1px solid var(--border-navy);
+  }
+  .toast-region {
+    bottom: 84px;
+    right: 12px;
+    left: 12px;
   }
 }
