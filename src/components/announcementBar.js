@@ -82,8 +82,8 @@ export function renderAnnouncementModals(ui) {
     if (!ann) return '';
     const grp = ann.classId === 'all' ? 'Tüm Gruplar' : store.getClassById(ann.classId)?.name || '';
     return `
-      <div class="modal-backdrop" data-close-ann-modal="1">
-        <div class="modal" style="max-width:520px;" onclick="event.stopPropagation()">
+      <div class="modal-backdrop" data-close-ann-backdrop="1">
+        <div class="modal" style="max-width:520px;">
           <div class="modal-head">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               ${ann.pinned ? `<span class="badge badge-late">${icons.pin(12)} Sabitli</span>` : ''}
@@ -121,8 +121,8 @@ export function renderAnnouncementModals(ui) {
     ].join('');
 
     return `
-      <div class="modal-backdrop" data-close-ann-modal="1">
-        <div class="modal" style="max-width:520px;" onclick="event.stopPropagation()">
+      <div class="modal-backdrop" data-close-ann-backdrop="1">
+        <div class="modal" style="max-width:520px;">
           <div class="modal-head">
             <h3 class="modal-title">${icons.megaphone(18)} Yeni Duyuru Yayınla</h3>
             <button type="button" class="icon-btn" data-close-ann-modal="1" aria-label="Kapat">${icons.x(17)}</button>
