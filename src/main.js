@@ -247,9 +247,17 @@ function ensureLiveTicker() {
   }
 }
 
-// --- Camera QR Scanner (Native BarcodeDetector when available) ---
+// --- Universal Camera QR Scanner (Native BarcodeDetector + jsQR fallback for iPhone Safari / Firefox / all browsers) ---
 let scannerStream = null;
 let scannerRaf = null;
+let cachedJsQR = null;
+
+async function getJsQrDecoder() {
+  if (cachedJsQR) return cachedJsQR;
+  const mod = await import('./security/jsQR.js');
+  cachedJsQR = mod.default || mod.jsQR;
+  return cachedJsQR;
+}
 
 function stopQrScanner() {
   if (scannerRaf) cancelAnimationFrame(scannerRaf);
@@ -269,58 +277,130 @@ async function startQrScanner() {
   renderPortals();
 
   if (!navigator.mediaDevices?.getUserMedia) {
-    ui.qrScannerStatus = 'Bu tarayıcı kamera erişimini desteklemiyor. Tahtadaki 6 haneli kodu doğrudan girebilirsiniz.';
+    ui.qrScannerStatus =
+      'Kamera erişimi yalnızca HTTPS bağlantıda çalışır. Tahtadaki 6 haneli kodu doğrudan girebilirsiniz.';
     renderPortals();
     return;
   }
 
+  const setStatus = (msg) => {
+    ui.qrScannerStatus = msg;
+    const stEl = document.getElementById('qr-scanner-status');
+    if (stEl) stEl.textContent = msg;
+  };
+
   try {
-    scannerStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
-    });
+    try {
+      scannerStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+    } catch {
+      scannerStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+    }
+
     const video = document.getElementById('qr-video-el');
-    if (!video) return;
+    if (!video) {
+      stopQrScanner();
+      return;
+    }
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.muted = true;
     video.srcObject = scannerStream;
     await video.play();
 
-    if (!('BarcodeDetector' in window)) {
-      ui.qrScannerStatus = 'Tarayıcınız doğrudan QR çözümlemeyi desteklemiyor. Telefonun kendi Kamerasıyla QR’ı okutabilir veya 6 haneli kodu yazabilirsiniz.';
-      const stEl = document.getElementById('qr-scanner-status');
-      if (stEl) stEl.textContent = ui.qrScannerStatus;
-      return;
-    }
-
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-    const stEl = document.getElementById('qr-scanner-status');
-    if (stEl) stEl.textContent = 'Tahtadaki QR kodu çerçeveye getirin...';
-
-    const scanFrame = async () => {
-      if (!ui.qrScannerOpen || !video || video.readyState < 2) {
-        if (ui.qrScannerOpen) scannerRaf = requestAnimationFrame(scanFrame);
-        return;
-      }
+    // Check if native BarcodeDetector supports qr_code (Android Chrome); otherwise use built-in jsQR (iPhone Safari, Firefox, etc.)
+    let nativeDetector = null;
+    if ('BarcodeDetector' in window) {
       try {
-        const codes = await detector.detect(video);
-        if (codes.length > 0) {
-          const raw = codes[0].rawValue || '';
-          const match = raw.match(/[?&]c=(\d{6})/) || raw.match(/(\d{6})/);
-          if (match) {
-            const scannedCode = match[1];
-            stopQrScanner();
-            await handleStudentSelfCheckin(scannedCode);
-            return;
-          }
+        const fmts = typeof window.BarcodeDetector.getSupportedFormats === 'function'
+          ? await window.BarcodeDetector.getSupportedFormats()
+          : ['qr_code'];
+        if (fmts.includes('qr_code')) {
+          nativeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
         }
       } catch {
-        // ignore transient frame error
+        nativeDetector = null;
       }
+    }
+
+    let jsQrDecode = null;
+    let canvas = null;
+    let ctx = null;
+    if (!nativeDetector) {
+      setStatus('QR okuyucu hazırlanıyor...');
+      jsQrDecode = await getJsQrDecoder();
+      canvas = document.createElement('canvas');
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    setStatus('Tahtadaki QR kodu çerçeveye getirin...');
+
+    let lastScanAt = 0;
+    const handleDecodedRaw = async (raw) => {
+      const match = String(raw || '').match(/[?&]c=(\d{6})/) || String(raw || '').match(/\b(\d{6})\b/);
+      if (match) {
+        const scannedCode = match[1];
+        try {
+          navigator.vibrate?.(60);
+        } catch {
+          // ignore
+        }
+        stopQrScanner();
+        await handleStudentSelfCheckin(scannedCode);
+        return true;
+      }
+      return false;
+    };
+
+    const scanFrame = async (now) => {
+      if (!ui.qrScannerOpen) return;
+      if (!video || video.readyState < 2 || !video.videoWidth) {
+        scannerRaf = requestAnimationFrame(scanFrame);
+        return;
+      }
+
+      if (now - lastScanAt >= 140) {
+        lastScanAt = now;
+        try {
+          if (nativeDetector) {
+            const codes = await nativeDetector.detect(video);
+            if (codes.length > 0 && (await handleDecodedRaw(codes[0].rawValue))) return;
+          } else if (jsQrDecode && ctx) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            const scale = Math.min(1, 640 / Math.max(vw, vh));
+            const w = Math.max(1, Math.round(vw * scale));
+            const h = Math.max(1, Math.round(vh * scale));
+            if (canvas.width !== w || canvas.height !== h) {
+              canvas.width = w;
+              canvas.height = h;
+            }
+            ctx.drawImage(video, 0, 0, w, h);
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const result = jsQrDecode(imageData.data, w, h, { inversionAttempts: 'attemptBoth' });
+            if (result?.data && (await handleDecodedRaw(result.data))) return;
+          }
+        } catch {
+          // ignore transient frame error
+        }
+      }
+
       if (ui.qrScannerOpen) scannerRaf = requestAnimationFrame(scanFrame);
     };
+
     scannerRaf = requestAnimationFrame(scanFrame);
-  } catch {
-    ui.qrScannerStatus = 'Kamera izni alınamadı. Tahtadaki 6 haneli kodu manuel olarak girebilirsiniz.';
-    const stEl = document.getElementById('qr-scanner-status');
-    if (stEl) stEl.textContent = ui.qrScannerStatus;
+  } catch (err) {
+    const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+    setStatus(
+      denied
+        ? 'Kamera izni reddedildi. Tarayıcı ayarlarından kamera izni verebilir veya 6 haneli kodu yazabilirsiniz.'
+        : 'Kamera başlatılamadı. Tahtadaki 6 haneli kodu doğrudan girebilirsiniz.'
+    );
   }
 }
 
@@ -744,7 +824,7 @@ function renderQrScannerOverlay() {
           <button type="button" class="btn btn-ghost btn-sm" data-close-qr-scanner>${icons.x(16)} Kapat</button>
         </div>
         <div class="scanner-viewport">
-          <video id="qr-video-el" playsinline muted></video>
+          <video id="qr-video-el" autoplay playsinline webkit-playsinline muted></video>
           <div class="scanner-frame"></div>
         </div>
         <p id="qr-scanner-status" style="margin:12px 0 0;font-size:var(--text-xs);color:var(--ink-secondary);text-align:center;">
