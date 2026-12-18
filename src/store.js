@@ -20,7 +20,7 @@ function loadLocalSession() {
   } catch {
     // ignore
   }
-  return { role: 'teacher', activeClassId: 'uni-a', activeStudentId: 'st-2', teacherPin: '0000' };
+  return { role: 'teacher', activeClassId: 'uni-a', activeStudentId: 'st-b08', teacherPin: '0000' };
 }
 
 function saveLocalSession(sess) {
@@ -291,6 +291,9 @@ class Store {
 
     if (!this.state.classes.some((c) => c.id === this.state.activeClassId) && this.state.classes[0]) {
       this.state.activeClassId = this.state.classes[0].id;
+    }
+    if (!this.state.students.some((s) => s.id === this.state.activeStudentId) && this.state.students[0]) {
+      this.state.activeStudentId = this.state.students[0].id;
     }
   }
 
@@ -989,6 +992,59 @@ class Store {
       else if (entry?.status === 'review') review++;
     });
     return { mastered, review, totalTracked: mastered + review, map };
+  }
+
+  getRankMeta(xp) {
+    const tiers = [
+      { id: 'starter', title: 'Başlangıç', min: 0, next: 100, badge: 'bronze' },
+      { id: 'rising', title: 'Gelişen', min: 100, next: 300, badge: 'silver' },
+      { id: 'fluent', title: 'Akıcı', min: 300, next: 700, badge: 'gold' },
+      { id: 'scholar', title: 'Usta', min: 700, next: 1500, badge: 'emerald' },
+      { id: 'master', title: 'Oxford Master', min: 1500, next: 3000, badge: 'royal' },
+    ];
+    let cur = tiers[0];
+    for (const t of tiers) {
+      if (xp >= t.min) cur = t;
+    }
+    const span = Math.max(1, cur.next - cur.min);
+    const pct = cur.id === 'master' ? 100 : Math.min(100, Math.round(((xp - cur.min) / span) * 100));
+    const remaining = Math.max(0, cur.next - xp);
+    return { ...cur, pct, remaining };
+  }
+
+  getStudentXp(studentId) {
+    const st = this.getStudentById(studentId);
+    if (!st) {
+      return { xp: 0, oxfordMastered: 0, verbMastered: 0, streak: 0, rank: this.getRankMeta(0) };
+    }
+    const ox = this.getStudentOxfordStats(studentId);
+    const vb = this.getStudentVerbStats(studentId);
+    const streak = Number(st.streak || 0);
+    const xp = ox.mastered * 10 + ox.review * 3 + vb.mastered * 15 + vb.review * 4 + streak * 5;
+    return {
+      xp,
+      oxfordMastered: ox.mastered,
+      verbMastered: vb.mastered,
+      streak,
+      rank: this.getRankMeta(xp),
+    };
+  }
+
+  getLeaderboard({ groupId = 'all' } = {}) {
+    const pool =
+      groupId && groupId !== 'all'
+        ? this.getClassStudents(groupId)
+        : this.getAllStudents();
+    const rows = pool.map((st) => {
+      const info = this.getStudentXp(st.id);
+      return {
+        student: st,
+        displayName: this.getStudentDisplayName(st),
+        ...info,
+      };
+    });
+    rows.sort((a, b) => b.xp - a.xp || b.oxfordMastered - a.oxfordMastered || a.displayName.localeCompare(b.displayName, 'tr'));
+    return rows.map((r, idx) => ({ ...r, position: idx + 1 }));
   }
 
   recordOxfordWord(studentId, word, status) {

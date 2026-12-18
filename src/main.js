@@ -58,6 +58,8 @@ const ui = {
   attMode: 'daily',
   openAnnouncementId: null,
   showNewAnnouncement: false,
+  annSlideIndex: 0,
+  lbScope: 'group',
   noteSearch: '',
   editingNoteId: null,
   showNewNote: false,
@@ -751,6 +753,7 @@ function renderMainView() {
         return renderStudentHomeView(sid, {
           checkinMsg: ui.checkinMsg,
           checkinCodePrefill: ui.checkinCodePrefill,
+          lbScope: ui.lbScope,
         });
     }
   }
@@ -907,6 +910,7 @@ function render() {
   ui.oxford.anim = '';
   renderPortals();
   ensureLiveTicker();
+  bindAnnouncementCarousel();
 
   if (focusedAttr) {
     const nextEl = appRoot.querySelector(focusedAttr);
@@ -956,14 +960,14 @@ window.addEventListener('beforeinstallprompt', (ev) => {
 
 document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-scroll], [data-open-new-ann], [data-close-ann-modal], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
   );
   if (!target) return;
 
   if (target.hasAttribute('data-toggle-theme')) {
     ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem(THEME_KEY, ui.theme);
-    document.documentElement.setAttribute('data-theme', ui.theme);
+    applyThemeMeta(ui.theme);
     render();
     return;
   }
@@ -1064,9 +1068,31 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (target.hasAttribute('data-ann-scroll')) {
-    const track = document.getElementById('ann-strip-track');
-    if (track) track.scrollBy({ left: Number(target.getAttribute('data-ann-scroll')) || 220, behavior: 'smooth' });
+  if (target.hasAttribute('data-ann-step')) {
+    const track = document.getElementById('ann-carousel-track');
+    if (track) {
+      const count = Number(track.getAttribute('data-ann-count')) || 1;
+      const step = Number(target.getAttribute('data-ann-step')) || 1;
+      const next = (ui.annSlideIndex + step + count) % count;
+      ui.annSlideIndex = next;
+      track.scrollTo({ left: next * track.clientWidth, behavior: 'smooth' });
+      syncAnnouncementDots(next);
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-ann-goto')) {
+    const track = document.getElementById('ann-carousel-track');
+    const idx = Number(target.getAttribute('data-ann-goto')) || 0;
+    ui.annSlideIndex = idx;
+    if (track) track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+    syncAnnouncementDots(idx);
+    return;
+  }
+
+  if (target.hasAttribute('data-lb-scope')) {
+    ui.lbScope = target.getAttribute('data-lb-scope') === 'all' ? 'all' : 'group';
+    render();
     return;
   }
 
@@ -1414,7 +1440,7 @@ document.addEventListener('click', async (e) => {
     if (isKnow) ui.studio.sessionCorrect++;
     advanceStudioCard();
     store.recordVerbAttempt(store.state.activeStudentId, verbId, isKnow, isKnow ? 'mastered' : 'review');
-    showToast(isKnow ? 'Pekiştirildi olarak kaydedildi.' : 'Tekrar listesine eklendi.');
+    showToast(isKnow ? '+15 XP · Fiil pekiştirildi!' : '+4 XP · Tekrar listesine eklendi.');
     return;
   }
 
@@ -1522,7 +1548,7 @@ document.addEventListener('click', async (e) => {
     ui.oxford.quizPicked = null;
     ui.oxford.anim = 'enter';
     store.recordOxfordWord(store.state.activeStudentId, word, status);
-    showToast(status === 'mastered' ? `"${word}" öğrenildi olarak kaydedildi.` : `"${word}" tekrar listesine eklendi.`);
+    showToast(status === 'mastered' ? `+10 XP · "${word}" öğrenildi!` : `+3 XP · "${word}" tekrar listesine eklendi.`);
     return;
   }
 
@@ -1948,6 +1974,41 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-document.documentElement.setAttribute('data-theme', ui.theme);
+function applyThemeMeta(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const meta = document.getElementById('meta-theme-color');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#131211' : '#F4EFE6');
+}
+
+function syncAnnouncementDots(idx) {
+  const dots = document.querySelectorAll('#ann-carousel-dots .ann-dot');
+  dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+}
+
+function bindAnnouncementCarousel() {
+  const track = document.getElementById('ann-carousel-track');
+  if (!track) return;
+  if (ui.annSlideIndex > 0 && track.clientWidth > 0) {
+    track.scrollLeft = ui.annSlideIndex * track.clientWidth;
+  }
+  let rafId = null;
+  track.addEventListener(
+    'scroll',
+    () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (!track.clientWidth) return;
+        const idx = Math.round(track.scrollLeft / track.clientWidth);
+        if (idx !== ui.annSlideIndex) {
+          ui.annSlideIndex = idx;
+          syncAnnouncementDots(idx);
+        }
+      });
+    },
+    { passive: true }
+  );
+}
+
+applyThemeMeta(ui.theme);
 store.subscribe(render);
 render();
