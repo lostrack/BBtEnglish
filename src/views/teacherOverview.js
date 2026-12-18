@@ -38,6 +38,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
   const delegatesCount = students.filter((s) => s.canManagePlusMinus).length;
 
   const groupAverages = store.getClassVerbGroupAverages(activeClass.id);
+  const recentAnnouncements = store.getAnnouncements(activeClass.id).slice(0, 2);
 
   const q = searchQuery.trim().toLocaleLowerCase('tr');
   const attentionList = students
@@ -68,7 +69,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
         <span class="ledger-note">${
           markedToday > 0
             ? `${presentCount} geldi · ${lateCount} geç · ${absentCount} gelmedi`
-            : 'Ders başında hızlıca işaretleyin'
+            : 'Tahta QR ile 15 sn’de alın'
         }</span>
       </div>
       <div class="ledger-cell">
@@ -79,7 +80,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
       <div class="ledger-cell">
         <span class="ledger-label">Grup Net Artı / Eksi</span>
         <span class="ledger-value">${groupNetTotal > 0 ? `+${groupNetTotal}` : groupNetTotal}</span>
-        <span class="ledger-note">${delegatesCount} yetkili öğrenci tanımlı</span>
+        <span class="ledger-note">${delegatesCount} yetkili öğrenci (Artı/Eksi + Geç)</span>
       </div>
       <div class="ledger-cell">
         <span class="ledger-label">Grup Mevcudu</span>
@@ -137,15 +138,15 @@ export function renderTeacherOverview({ searchQuery = '' }) {
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2 class="panel-title">Aktif Çalışma Konuları</h2>
+              <h2 class="panel-title">Aktif Görevler</h2>
               <p class="panel-subtitle">${escapeHTML(activeClass.name)} grubuna tanımlanan çalışmalar</p>
             </div>
-            <button class="btn btn-primary btn-sm" data-nav="missions">Yönet</button>
+            <button class="btn btn-primary btn-sm" data-quick-new-mission>${icons.plus(14)} Görev Ver</button>
           </div>
           <div class="panel-body-flush">
             ${
               missions.length === 0
-                ? `<div class="empty-state"><p class="empty-state-desc">Henüz konu tanımlanmadı.</p></div>`
+                ? `<div class="empty-state"><p class="empty-state-desc">Henüz görev tanımlanmadı.</p></div>`
                 : `<div class="list-rows">
                     ${missions
                       .map((m) => {
@@ -176,18 +177,74 @@ export function renderTeacherOverview({ searchQuery = '' }) {
         <div class="panel">
           <div class="panel-header">
             <div>
+              <h2 class="panel-title">Hızlı Sınıf İşlemleri</h2>
+              <p class="panel-subtitle">${formatDateTR(today)} · ${escapeHTML(activeClass.schedule)}</p>
+            </div>
+          </div>
+          <div class="panel-body" style="display:flex;flex-direction:column;gap:9px;">
+            <button class="btn btn-primary" style="justify-content:flex-start;" data-quick-start-qr>
+              ${icons.qr(16)} Tahtaya Yansıt (15 sn QR Yoklama)
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;" data-quick-new-announcement>
+              ${icons.megaphone(16)} Yeni Duyuru Yayınla
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;" data-quick-new-mission>
+              ${icons.plus(16)} Gruba Yeni Görev Ver
+            </button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;" data-open-group-manager>
+              ${icons.edit(16)} Grup İsimlerini Düzenle
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Son Duyurular</h2>
+              <p class="panel-subtitle">Öğrencilerin Ana Sayfasında görünen duyurular</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" data-nav="announcements">Tümü</button>
+          </div>
+          <div class="panel-body-flush">
+            ${
+              recentAnnouncements.length === 0
+                ? `<div class="empty-state"><p class="empty-state-desc">Henüz duyuru yayınlanmadı.</p></div>`
+                : `<div class="list-rows">
+                    ${recentAnnouncements
+                      .map(
+                        (a) => `
+                      <div class="list-row">
+                        <div class="list-row-main">
+                          <div class="list-row-title">${escapeHTML(a.title)}</div>
+                          <div class="list-row-sub">${formatShortDateTR(a.date)} · ${
+                            a.classId === 'all' ? 'Tüm Gruplar' : escapeHTML(store.getClassById(a.classId)?.name || '')
+                          }</div>
+                        </div>
+                        ${a.pinned ? `<span class="status-badge late">${icons.pin(12)}</span>` : ''}
+                      </div>
+                    `
+                      )
+                      .join('')}
+                  </div>`
+            }
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
               <h2 class="panel-title">Irregular Verbs Grup Analizi</h2>
               <p class="panel-subtitle">4 kalıp grubundaki ortalama</p>
             </div>
             <button class="btn btn-ghost btn-sm" data-nav="missions">Matris</button>
           </div>
           <div class="panel-body">
-            <div style="display:flex;flex-direction:column;gap:16px;">
+            <div style="display:flex;flex-direction:column;gap:14px;">
               ${groupAverages
                 .map(
                   (g) => `
                 <div>
-                  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;">
                     <span style="font-size:var(--text-sm);font-weight:600;color:var(--ink-primary);">${escapeHTML(g.name)}</span>
                     <span class="tabular" style="font-size:var(--text-xs);font-weight:700;color:var(--ink-primary);">%${g.average}</span>
                   </div>
@@ -199,26 +256,6 @@ export function renderTeacherOverview({ searchQuery = '' }) {
                 )
                 .join('')}
             </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Hızlı İşlemler</h2>
-              <p class="panel-subtitle">${formatDateTR(today)} · ${escapeHTML(activeClass.schedule)}</p>
-            </div>
-          </div>
-          <div class="panel-body" style="display:flex;flex-direction:column;gap:9px;">
-            <button class="btn btn-primary" style="justify-content:flex-start;" data-nav="attendance">
-              ${icons.attendance(16)} ${escapeHTML(activeClass.name)} Yoklamasını Al
-            </button>
-            <button class="btn btn-secondary" style="justify-content:flex-start;" data-nav="plus-minus">
-              ${icons.plusMinus(16)} Artı / Eksi Defterini Aç
-            </button>
-            <button class="btn btn-secondary" style="justify-content:flex-start;" data-open-group-manager>
-              ${icons.edit(16)} Grup İsimlerini Düzenle
-            </button>
           </div>
         </div>
       </div>

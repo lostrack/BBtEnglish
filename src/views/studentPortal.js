@@ -30,7 +30,7 @@ export function buildVerbDeckIds(studentId, groupFilter) {
 }
 
 // 1. STUDENT HOME ("Ana Sayfa") — Calm Study & Schedule Workspace (not a discipline tracker)
-export function renderStudentHomeView(studentId) {
+export function renderStudentHomeView(studentId, { checkinMsg = null, checkinCodePrefill = '' } = {}) {
   const student = store.getStudentById(studentId);
   if (!student) return '';
   const displayName = store.getStudentDisplayName(student);
@@ -40,8 +40,24 @@ export function renderStudentHomeView(studentId) {
   const attHistory = store.getStudentAttendanceHistory(student.id, 5);
   const pm = store.getStudentPlusMinus(student.id);
   const missions = store.getStudentMissions(student.id);
+  const announcements = store.getStudentAnnouncements(student.id);
+  const activeSession = store.getActiveLiveSession();
+  const isSessionForStudent = activeSession && (student.groupIds || []).includes(activeSession.classId);
+  const alreadyCheckedIn =
+    isSessionForStudent && activeSession.checkIns.some((c) => c.studentId === student.id);
 
   return `
+    ${
+      isSessionForStudent
+        ? renderLiveCheckinCard({
+            session: activeSession,
+            alreadyCheckedIn,
+            checkinMsg,
+            checkinCodePrefill,
+          })
+        : ''
+    }
+
     <section class="student-home-banner">
       ${icons.motifRings()}
       <div>
@@ -58,7 +74,7 @@ export function renderStudentHomeView(studentId) {
           ${
             student.canManagePlusMinus
               ? `<span style="font-size:0.72rem;font-weight:600;padding:4px 11px;border-radius:var(--radius-full);background:rgba(207,160,68,0.2);color:#F6D78F;border:1px solid rgba(207,160,68,0.4);">
-                  Artı / Eksi Yetkili
+                  Yetkili Öğrenci
                 </span>`
               : ''
           }
@@ -68,7 +84,7 @@ export function renderStudentHomeView(studentId) {
           ${
             student.bio
               ? escapeHTML(student.bio)
-              : 'İngilizce çalışma konularını, yaklaşan derslerini ve düzensiz fiil pratiğini tek ekrandan yönet.'
+              : 'İngilizce çalışma konularını, duyuruları, notlarını ve düzensiz fiil pratiğini tek ekrandan yönet.'
           }
         </p>
       </div>
@@ -76,8 +92,8 @@ export function renderStudentHomeView(studentId) {
         <button type="button" class="btn-stage-reveal" data-student-nav="student-verbs">
           Irregular Verbs Çalış
         </button>
-        <button type="button" class="btn-stage-again" data-student-nav="student-profile">
-          ${icons.edit(15)} Profilim
+        <button type="button" class="btn-stage-again" data-student-nav="student-notes">
+          ${icons.note(15)} Notlarım
         </button>
       </div>
     </section>
@@ -111,10 +127,48 @@ export function renderStudentHomeView(studentId) {
 
     <div class="section-grid-2">
       <div>
+        ${
+          announcements.length > 0
+            ? `
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">${icons.megaphone(16)} Duyurular</h3>
+                <p class="panel-subtitle">${escapeHTML(store.state.teacherName)} tarafından paylaşılan güncel duyurular</p>
+              </div>
+            </div>
+            <div class="panel-body-flush">
+              <div class="list-rows">
+                ${announcements
+                  .slice(0, 4)
+                  .map((a) => {
+                    const target = a.classId === 'all' ? 'Tüm Gruplar' : store.getClassById(a.classId)?.name || '';
+                    return `
+                      <div class="list-row" style="align-items:flex-start;">
+                        <div class="list-row-main" style="flex:1;">
+                          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:3px;">
+                            ${a.pinned ? `<span class="status-badge late" style="padding:2px 8px;">${icons.pin(11)} Sabit</span>` : ''}
+                            <span class="list-row-title">${escapeHTML(a.title)}</span>
+                            <span class="group-tag">${escapeHTML(target)}</span>
+                          </div>
+                          <div class="list-row-sub" style="white-space:pre-line;">${escapeHTML(a.body)}</div>
+                          <div style="font-size:0.72rem;color:var(--ink-muted);margin-top:5px;">${formatShortDateTR(a.date)}</div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title">Çalışma Konuları & Yaklaşan Ödevler</h3>
+              <h3 class="panel-title">Çalışma Konuları & Görevler</h3>
               <p class="panel-subtitle">Ders öncesinde hazırlanabileceğin konular ve tarihleri</p>
             </div>
             <button class="btn btn-ghost btn-sm" data-student-nav="student-missions">Tümü</button>
@@ -277,6 +331,65 @@ export function renderStudentHomeView(studentId) {
         </div>
       </div>
     </div>
+  `;
+}
+
+function renderLiveCheckinCard({ session, alreadyCheckedIn, checkinMsg, checkinCodePrefill }) {
+  const grp = store.getClassById(session.classId);
+  return `
+    <section class="live-checkin-card" aria-label="Canlı yoklama onay kartı">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="live-pulse-badge"><span class="live-dot"></span> Canlı Yoklama Açık</span>
+            <span class="group-tag">${escapeHTML(grp?.name || session.classId)}</span>
+          </div>
+          <h3 style="margin:0;font-size:1.08rem;font-weight:700;color:var(--ink-primary);">
+            ${alreadyCheckedIn ? 'Yoklaman Onaylandı' : 'Tahtadaki 15 Saniyelik Kodu Gir veya QR Okut'}
+          </h3>
+        </div>
+        ${
+          !alreadyCheckedIn
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-open-qr-scanner>
+                ${icons.camera(15)} Kamerayla QR Okut
+              </button>`
+            : `<span class="status-badge present">${icons.check(14)} Geldi</span>`
+        }
+      </div>
+
+      ${
+        alreadyCheckedIn
+          ? `<p style="margin:0;font-size:var(--text-sm);color:var(--present);font-weight:600;">
+              Bu ders için katılımın güvenle kaydedildi. İyi dersler!
+            </p>`
+          : `
+        <form data-self-checkin-form style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <input
+            type="text"
+            name="code6"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+            required
+            class="text-input tabular"
+            style="max-width:210px;font-size:1.15rem;font-weight:700;letter-spacing:0.2em;text-align:center;"
+            placeholder="6 haneli kod"
+            value="${escapeHTML(checkinCodePrefill)}"
+          />
+          <button type="submit" class="btn btn-primary">
+            ${icons.check(15)} Geldim Olarak Onayla
+          </button>
+        </form>
+        ${
+          checkinMsg
+            ? `<div style="margin-top:10px;font-size:var(--text-xs);font-weight:600;color:${
+                checkinMsg.ok ? 'var(--present)' : 'var(--absent)'
+              };">${escapeHTML(checkinMsg.text)}</div>`
+            : ''
+        }
+      `
+      }
+    </section>
   `;
 }
 

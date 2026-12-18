@@ -14,6 +14,8 @@ const MISSION_TYPE_LABELS = {
   'irregular-verbs': 'Irregular Verbs',
   vocabulary: 'Kelime Çalışması',
   reading: 'Okuma / Konuşma',
+  listening: 'Dinleme / Video',
+  homework: 'Genel Görev',
 };
 
 export function renderMissionsView({ searchQuery = '', showNewMission = false }) {
@@ -35,11 +37,11 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
     <div class="panel">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">${escapeHTML(activeClass.name)} · Çalışma Konuları & Ödevler</h2>
-          <p class="panel-subtitle">Öğrencilerin ana sayfasında görünen ders öncesi hazırlık konuları</p>
+          <h2 class="panel-title">${escapeHTML(activeClass.name)} · Görevler & Çalışma Konuları</h2>
+          <p class="panel-subtitle">Verdiğiniz görevler öğrencilerin Ana Sayfasında ve Çalışma Konuları sekmesinde anında görünür</p>
         </div>
         <button class="btn btn-primary btn-sm" data-toggle-new-mission>
-          ${showNewMission ? `${icons.x(15)} Kapat` : `${icons.plus(15)} Yeni Konu Ekle`}
+          ${showNewMission ? `${icons.x(15)} Kapat` : `${icons.plus(15)} Yeni Görev Ver`}
         </button>
       </div>
 
@@ -49,15 +51,28 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
         <form class="inline-composer" data-new-mission-form>
           <div class="form-grid">
             <div>
-              <label class="field-label" for="m-title">Başlık</label>
+              <label class="field-label" for="m-title">Görev Başlığı</label>
               <input id="m-title" name="title" class="text-input" required placeholder="Örn: Speaking · Haftanın Konusu" />
+            </div>
+            <div>
+              <label class="field-label" for="m-group">Hedef Grup</label>
+              <select id="m-group" name="classId" class="text-input">
+                <option value="${activeClass.id}">${escapeHTML(activeClass.name)}</option>
+                <option value="all">Tüm Gruplar</option>
+                ${store.state.classes
+                  .filter((c) => c.id !== activeClass.id)
+                  .map((c) => `<option value="${c.id}">${escapeHTML(c.name)}</option>`)
+                  .join('')}
+              </select>
             </div>
             <div>
               <label class="field-label" for="m-type">Tür</label>
               <select id="m-type" name="type" class="text-input">
+                <option value="reading">Okuma / Konuşma</option>
                 <option value="irregular-verbs">Irregular Verbs</option>
                 <option value="vocabulary">Kelime Çalışması</option>
-                <option value="reading">Okuma / Konuşma</option>
+                <option value="listening">Dinleme / Video</option>
+                <option value="homework">Genel Görev</option>
               </select>
             </div>
             <div>
@@ -66,12 +81,12 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
             </div>
           </div>
           <div style="margin-bottom:12px;">
-            <label class="field-label" for="m-desc">Açıklama</label>
-            <input id="m-desc" name="description" class="text-input" placeholder="Öğrencilerin nasıl hazırlanacağını kısaca yazın..." />
+            <label class="field-label" for="m-desc">Açıklama / Yönerge</label>
+            <textarea id="m-desc" name="description" class="text-input" rows="2" placeholder="Öğrencilerin nasıl hazırlanacağını kısaca yazın..."></textarea>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;">
             <button type="button" class="btn btn-secondary btn-sm" data-toggle-new-mission>Vazgeç</button>
-            <button type="submit" class="btn btn-primary btn-sm">Yayınla</button>
+            <button type="submit" class="btn btn-primary btn-sm">Görevi Yayınla</button>
           </div>
         </form>
       `
@@ -82,13 +97,15 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
         ${
           missions.length === 0
             ? `<div class="empty-state">
-                <p class="empty-state-title">Bu grup için çalışma konusu yok</p>
-                <p class="empty-state-desc">"Yeni Konu Ekle" düğmesiyle öğrencilere çalışma paylaşabilirsiniz.</p>
+                <p class="empty-state-title">Bu grup için görev yok</p>
+                <p class="empty-state-desc">"Yeni Görev Ver" düğmesiyle öğrencilere hemen bir çalışma tanımlayabilirsiniz.</p>
               </div>`
             : `<div class="list-rows">
                 ${missions
                   .map((m) => {
                     const isVerb = m.type === 'irregular-verbs';
+                    const targetLabel =
+                      m.classId === 'all' ? 'Tüm Gruplar' : store.getClassById(m.classId)?.name || m.classId;
                     const readyCount = isVerb
                       ? allStudents.filter((s) => store.getStudentVerbStats(s.id).percent >= 70).length
                       : allStudents.filter((s) => Boolean(s.studiedMissions?.[m.id])).length;
@@ -98,12 +115,18 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
                           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                             <span class="list-row-title">${escapeHTML(m.title)}</span>
                             <span class="status-badge navy">${escapeHTML(MISSION_TYPE_LABELS[m.type] || m.type)}</span>
+                            <span class="group-tag">${escapeHTML(targetLabel)}</span>
                           </div>
                           <div class="list-row-sub">${escapeHTML(m.description || '')} · ${formatShortDateTR(m.dueDate)} (${formatDaysRemainingTR(m.dueDate)})</div>
                         </div>
-                        <span class="status-badge present tabular">
-                          ${readyCount}/${allStudents.length} ${isVerb ? 'pekiştirdi' : 'hazır'}
-                        </span>
+                        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                          <span class="status-badge present tabular">
+                            ${readyCount}/${allStudents.length} ${isVerb ? 'pekiştirdi' : 'hazır'}
+                          </span>
+                          <button type="button" class="btn btn-ghost btn-sm" data-delete-mission="${m.id}" title="Görevi sil">
+                            ${icons.trash(14)}
+                          </button>
+                        </div>
                       </div>
                     `;
                   })
