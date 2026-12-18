@@ -2,11 +2,23 @@ import { store, formatDateTR, escapeHTML, getInitials } from './store.js';
 import { icons } from './icons.js';
 import { VERBS_BY_ID } from './data/verbs.js';
 import { speakBritishWord, speakBritishVerbTriplet, stopAudio } from './audio.js';
+import {
+  computeRollingCode,
+  getTimeStep,
+  getSecondsRemaining,
+  buildAttendanceQrUrl,
+} from './security/attendanceCrypto.js';
+import { getDeviceHash } from './security/deviceFingerprint.js';
+import { renderQrSvg } from './security/qrSvg.js';
+
 import { renderTeacherOverview } from './views/teacherOverview.js';
 import { renderAttendanceView } from './views/attendanceView.js';
+import { renderAnnouncementsView } from './views/announcementsView.js';
 import { renderPlusMinusView } from './views/plusMinusView.js';
 import { renderMissionsView } from './views/missionsView.js';
 import { renderStudentsView } from './views/studentsView.js';
+import { renderStudentNotesView } from './views/studentNotesView.js';
+import { renderDelegateLateView } from './views/delegateLateView.js';
 import {
   renderStudentHomeView,
   renderStudentMissionsView,
@@ -19,13 +31,23 @@ import { renderLoginGate } from './components/loginGate.js';
 
 const THEME_KEY = 'bbt_english_theme_v1';
 
+// Check URL query params if student scanned the smartboard QR using native phone camera
+const urlParams = new URLSearchParams(window.location.search);
+const initialAttSession = urlParams.get('att') || '';
+const initialAttCode = urlParams.get('c') || '';
+
 const ui = {
   theme: localStorage.getItem(THEME_KEY) || 'light',
-  teacherRoute: 'overview',
-  studentRoute: 'student-home',
+  teacherRoute: 'overview', // 'overview' | 'attendance' | 'announcements' | 'plus-minus' | 'missions' | 'students'
+  studentRoute: 'student-home', // 'student-home' | 'student-verbs' | 'student-notes' | 'student-missions' | 'student-plus-minus' | 'student-late' | 'student-profile'
   delegateGroupId: null,
   searchQuery: '',
   attMode: 'daily',
+  annFilter: 'all',
+  showNewAnnouncement: false,
+  noteSearch: '',
+  editingNoteId: null,
+  showNewNote: false,
   pmSort: 'number',
   expandedPmStudentId: null,
   studentScope: 'class',
@@ -34,14 +56,23 @@ const ui = {
   showGroupManager: false,
   drawerStudentId: null,
   mobileMenuOpen: false,
-  loginOpen: false,
+  loginOpen: Boolean(initialAttSession && store.state.role === 'teacher'),
   loginTab: 'student',
   loginError: '',
   loginAllowClose: true,
   popover: null,
+  liveQr: {
+    code6: '000000',
+    secondsLeft: 15,
+    lastStep: -1,
+  },
+  checkinMsg: null,
+  checkinCodePrefill: initialAttCode,
+  qrScannerOpen: false,
+  qrScannerStatus: '',
   studio: {
-    mode: 'flashcard', // 'flashcard' | 'drill' | 'list'
-    groupFilter: 'all', // Start on full 105-verb list or filtered deck cleanly
+    mode: 'flashcard',
+    groupFilter: 'all',
     deckIds: [],
     currentVerbId: null,
     revealed: false,
@@ -56,7 +87,6 @@ const ui = {
   },
 };
 
-// Initialize stable studio deck for a student + filter without ever mutating mid-card
 function initStudioDeck(studentId, groupFilter = ui.studio.groupFilter, jumpToVerbId = null) {
   const ids = buildVerbDeckIds(studentId, groupFilter);
   ui.studio.groupFilter = groupFilter;
@@ -105,13 +135,179 @@ function showToast(message) {
   }, 2400);
 }
 
+// --- Live 15-Second Rolling QR Ticker ---
+let liveTicker = null;
+
+async function refreshLiveQrState(forceRender = false) {
+  const sess = store.getActiveLiveSession();
+  if (!sess) {
+    if (liveTicker) {
+      clearInterval(liveTicker);
+      liveTicker = null;
+    }
+    return;
+  }
+
+  const now = Date.now();
+  const secLeft =
+    sess.mode === 'quick15' && sess.closesAt
+      ? Math.max(0, Math.ceil((sess.closesAt - now) / 1000))
+      : getSecondsRemaining(now);
+
+  if (sess.mode === 'quick15' && secLeft <= 0) {
+    store.closeLiveAttendanceSession({ markUncheckedAbsent: false });
+    showToast('15 saniyelik hızlı yoklama tamamlandı.');
+    return;
+  }
+
+  const step = getTimeStep(now);
+  const stepChanged = step !== ui.liveQr.lastStep;
+  ui.liveQr.secondsLeft = Math.max(1, secLeft);
+
+  if (stepChanged || forceRender) {
+    ui.liveQr.lastStep = step;
+    ui.liveQr.code6 = await computeRollingCode(sess.secret, step);
+  }
+
+  // Smoothly update ONLY the QR board digits, SVG, and countdown without rebuilding the full page!
+  const codeEl = document.querySelector('[data-live-code-display]');
+  const qrEl = document.querySelector('[data-live-qr-frame]');
+  const pillSvg = document.querySelector('.countdown-pill svg');
+  if (codeEl && stepChanged) {
+    codeEl.textContent = `${ui.liveQr.code6.slice(0, 3)} ${ui.liveQr.code6.slice(3)}`;
+  }
+  if (qrEl && stepChanged) {
+    qrEl.innerHTML = renderQrSvg(buildAttendanceQrUrl(sess.id, ui.liveQr.code6), {
+      sizePx: 210,
+      fg: '#091529',
+      bg: '#FFFFFF',
+    });
+  }
+  if (pillSvg) {
+    const r = 24;
+    const circ = 2 * Math.PI * r;
+    const offset = circ * (1 - ui.liveQr.secondsLeft / 15);
+    const arc = pillSvg.querySelectorAll('circle')[1];
+    const txt = pillSvg.querySelector('text');
+    if (arc) arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
+    if (txt) txt.textContent = `${ui.liveQr.secondsLeft}s`;
+  }
+}
+
+function ensureLiveTicker() {
+  const sess = store.getActiveLiveSession();
+  if (sess && !liveTicker) {
+    refreshLiveQrState(true);
+    liveTicker = setInterval(() => refreshLiveQrState(false), 1000);
+  } else if (!sess && liveTicker) {
+    clearInterval(liveTicker);
+    liveTicker = null;
+  }
+}
+
+// --- Camera QR Scanner (Native BarcodeDetector when available) ---
+let scannerStream = null;
+let scannerRaf = null;
+
+function stopQrScanner() {
+  if (scannerRaf) cancelAnimationFrame(scannerRaf);
+  scannerRaf = null;
+  if (scannerStream) {
+    scannerStream.getTracks().forEach((t) => t.stop());
+    scannerStream = null;
+  }
+  ui.qrScannerOpen = false;
+  ui.qrScannerStatus = '';
+  renderPortals();
+}
+
+async function startQrScanner() {
+  ui.qrScannerOpen = true;
+  ui.qrScannerStatus = 'Kamera başlatılıyor...';
+  renderPortals();
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    ui.qrScannerStatus = 'Bu tarayıcı kamera erişimini desteklemiyor. Tahtadaki 6 haneli kodu doğrudan girebilirsiniz.';
+    renderPortals();
+    return;
+  }
+
+  try {
+    scannerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+    });
+    const video = document.getElementById('qr-video-el');
+    if (!video) return;
+    video.srcObject = scannerStream;
+    await video.play();
+
+    if (!('BarcodeDetector' in window)) {
+      ui.qrScannerStatus = 'Tarayıcınız doğrudan QR çözümlemeyi desteklemiyor. Telefonun kendi Kamerasıyla QR’ı okutabilir veya 6 haneli kodu yazabilirsiniz.';
+      const stEl = document.getElementById('qr-scanner-status');
+      if (stEl) stEl.textContent = ui.qrScannerStatus;
+      return;
+    }
+
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const stEl = document.getElementById('qr-scanner-status');
+    if (stEl) stEl.textContent = 'Tahtadaki QR kodu çerçeveye getirin...';
+
+    const scanFrame = async () => {
+      if (!ui.qrScannerOpen || !video || video.readyState < 2) {
+        if (ui.qrScannerOpen) scannerRaf = requestAnimationFrame(scanFrame);
+        return;
+      }
+      try {
+        const codes = await detector.detect(video);
+        if (codes.length > 0) {
+          const raw = codes[0].rawValue || '';
+          const match = raw.match(/[?&]c=(\d{6})/) || raw.match(/(\d{6})/);
+          if (match) {
+            const scannedCode = match[1];
+            stopQrScanner();
+            await handleStudentSelfCheckin(scannedCode);
+            return;
+          }
+        }
+      } catch {
+        // ignore transient frame error
+      }
+      if (ui.qrScannerOpen) scannerRaf = requestAnimationFrame(scanFrame);
+    };
+    scannerRaf = requestAnimationFrame(scanFrame);
+  } catch {
+    ui.qrScannerStatus = 'Kamera izni alınamadı. Tahtadaki 6 haneli kodu manuel olarak girebilirsiniz.';
+    const stEl = document.getElementById('qr-scanner-status');
+    if (stEl) stEl.textContent = ui.qrScannerStatus;
+  }
+}
+
+async function handleStudentSelfCheckin(code6) {
+  const deviceHash = await getDeviceHash();
+  const res = await store.submitSelfAttendance({
+    studentId: store.state.activeStudentId,
+    code6,
+    deviceHash,
+  });
+  if (res.ok) {
+    ui.checkinMsg = { ok: true, text: `${res.groupName} yoklaman alındı (${res.time}).` };
+    ui.checkinCodePrefill = '';
+    showToast(`${res.groupName} yoklaman onaylandı!`);
+  } else {
+    ui.checkinMsg = { ok: false, text: res.error };
+  }
+  render();
+}
+
 function getPageTitle() {
   if (store.state.role === 'student') {
     const smap = {
       'student-home': 'Ana Sayfa',
       'student-verbs': 'Irregular Verbs Stüdyosu',
+      'student-notes': 'Notlarım',
       'student-missions': 'Çalışma Konuları',
       'student-plus-minus': 'Artı / Eksi Defteri',
+      'student-late': 'Geç Gelenleri İşaretle',
       'student-profile': 'Profilim',
     };
     return smap[ui.studentRoute] || 'Ana Sayfa';
@@ -119,8 +315,9 @@ function getPageTitle() {
   const map = {
     overview: 'Sınıf Genel Bakış',
     attendance: 'Yoklama Defteri',
+    announcements: 'Duyuru Paneli',
     'plus-minus': 'Artı / Eksi Defteri',
-    missions: 'Çalışmalar & Irregular Verbs',
+    missions: 'Görevler & Irregular Verbs',
     students: 'Öğrenciler & Gruplar',
   };
   return map[ui.teacherRoute] || 'BBT English';
@@ -135,9 +332,15 @@ function renderSidebar() {
 
   const teacherNav = [
     { id: 'overview', label: 'Genel Bakış', icon: icons.overview(17) },
-    { id: 'attendance', label: 'Yoklama Listesi', icon: icons.attendance(17) },
+    { id: 'attendance', label: 'Yoklama & 15sn QR', icon: icons.attendance(17) },
+    {
+      id: 'announcements',
+      label: 'Duyurular',
+      icon: icons.megaphone(17),
+      badge: String(store.getAnnouncements().length),
+    },
     { id: 'plus-minus', label: 'Artı / Eksi', icon: icons.plusMinus(17) },
-    { id: 'missions', label: 'Çalışmalar & Fiiller', icon: icons.missions(17) },
+    { id: 'missions', label: 'Görevler & Fiiller', icon: icons.missions(17) },
     {
       id: 'students',
       label: 'Öğrenciler & Yetki',
@@ -149,9 +352,18 @@ function renderSidebar() {
   const studentNav = [
     { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(17) },
     { id: 'student-verbs', label: 'Irregular Verbs', icon: icons.bookOpen(17) },
+    {
+      id: 'student-notes',
+      label: 'Notlarım',
+      icon: icons.note(17),
+      badge: String(store.getStudentNotes(activeStudent?.id).length),
+    },
     { id: 'student-missions', label: 'Çalışma Konuları', icon: icons.missions(17) },
     ...(activeStudent?.canManagePlusMinus
-      ? [{ id: 'student-plus-minus', label: 'Artı / Eksi Defteri', icon: icons.plusMinus(17), badge: 'Yetkili' }]
+      ? [
+          { id: 'student-plus-minus', label: 'Artı / Eksi Defteri', icon: icons.plusMinus(17), badge: 'Yetkili' },
+          { id: 'student-late', label: 'Geç Gelenler', icon: icons.clock(17), badge: 'Yetkili' },
+        ]
       : []),
     { id: 'student-profile', label: 'Profilim', icon: icons.user(17) },
   ];
@@ -247,6 +459,42 @@ function renderSidebar() {
   `;
 }
 
+function renderMobileBottomNav() {
+  const isTeacher = store.state.role === 'teacher';
+  const items = isTeacher
+    ? [
+        { id: 'overview', label: 'Özet', icon: icons.overview(19) },
+        { id: 'attendance', label: 'Yoklama', icon: icons.attendance(19) },
+        { id: 'announcements', label: 'Duyuru', icon: icons.megaphone(19) },
+        { id: 'plus-minus', label: 'Artı/Eksi', icon: icons.plusMinus(19) },
+        { id: 'missions', label: 'Görevler', icon: icons.missions(19) },
+      ]
+    : [
+        { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(19) },
+        { id: 'student-verbs', label: 'Fiiller', icon: icons.bookOpen(19) },
+        { id: 'student-notes', label: 'Notlarım', icon: icons.note(19) },
+        { id: 'student-missions', label: 'Konular', icon: icons.missions(19) },
+        { id: 'student-profile', label: 'Profil', icon: icons.user(19) },
+      ];
+
+  return `
+    <nav class="mobile-bottom-nav" aria-label="Hızlı mobil menü">
+      ${items
+        .map((item) => {
+          const active = isTeacher ? ui.teacherRoute === item.id : ui.studentRoute === item.id;
+          const attr = isTeacher ? `data-nav="${item.id}"` : `data-student-nav="${item.id}"`;
+          return `
+            <button type="button" class="mobile-tab ${active ? 'is-active' : ''}" ${attr}>
+              ${item.icon}
+              <span>${item.label}</span>
+            </button>
+          `;
+        })
+        .join('')}
+    </nav>
+  `;
+}
+
 function renderTopbar() {
   const isTeacher = store.state.role === 'teacher';
   const activeClass = store.getActiveClass();
@@ -308,7 +556,7 @@ function renderMainView() {
     const student = store.getStudentById(sid);
     if (!student) return '';
 
-    if (ui.studentRoute === 'student-plus-minus' && !student.canManagePlusMinus) {
+    if ((ui.studentRoute === 'student-plus-minus' || ui.studentRoute === 'student-late') && !student.canManagePlusMinus) {
       ui.studentRoute = 'student-home';
     }
 
@@ -318,14 +566,19 @@ function renderMainView() {
           initStudioDeck(sid, ui.studio.groupFilter);
         }
         return renderStudentVerbsStudio(sid, ui.studio);
+      case 'student-notes':
+        return renderStudentNotesView(sid, {
+          noteSearch: ui.noteSearch,
+          editingNoteId: ui.editingNoteId,
+          showNewNote: ui.showNewNote,
+        });
       case 'student-missions':
         return renderStudentMissionsView(sid);
       case 'student-profile':
         return renderStudentProfileView(sid);
       case 'student-plus-minus': {
         const allowedGroups = store.getStudentGroups(sid);
-        const validGid =
-          allowedGroups.find((g) => g.id === ui.delegateGroupId)?.id || allowedGroups[0]?.id;
+        const validGid = allowedGroups.find((g) => g.id === ui.delegateGroupId)?.id || allowedGroups[0]?.id;
         ui.delegateGroupId = validGid;
         return renderPlusMinusView({
           classId: validGid,
@@ -336,15 +589,33 @@ function renderMainView() {
           allowedGroups,
         });
       }
+      case 'student-late': {
+        const allowedGroups = store.getStudentGroups(sid);
+        const validGid = allowedGroups.find((g) => g.id === ui.delegateGroupId)?.id || allowedGroups[0]?.id;
+        ui.delegateGroupId = validGid;
+        return renderDelegateLateView({ studentId: sid, classId: validGid, allowedGroups });
+      }
       case 'student-home':
       default:
-        return renderStudentHomeView(sid);
+        return renderStudentHomeView(sid, {
+          checkinMsg: ui.checkinMsg,
+          checkinCodePrefill: ui.checkinCodePrefill,
+        });
     }
   }
 
   switch (ui.teacherRoute) {
     case 'attendance':
-      return renderAttendanceView({ searchQuery: ui.searchQuery, attMode: ui.attMode });
+      return renderAttendanceView({
+        searchQuery: ui.searchQuery,
+        attMode: ui.attMode,
+        liveQr: ui.liveQr,
+      });
+    case 'announcements':
+      return renderAnnouncementsView({
+        showNewAnnouncement: ui.showNewAnnouncement,
+        filterGroup: ui.annFilter,
+      });
     case 'plus-minus':
       return renderPlusMinusView({
         searchQuery: ui.searchQuery,
@@ -410,6 +681,27 @@ function renderPopover() {
   `;
 }
 
+function renderQrScannerOverlay() {
+  if (!ui.qrScannerOpen) return '';
+  return `
+    <div class="scanner-overlay" role="dialog" aria-modal="true" aria-label="QR kod kamera tarayıcı">
+      <div class="scanner-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="margin:0;font-size:1rem;font-weight:700;color:var(--ink-primary);">Tahta QR Kodunu Okut</h3>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-qr-scanner>${icons.x(16)} Kapat</button>
+        </div>
+        <div class="scanner-viewport">
+          <video id="qr-video-el" playsinline muted></video>
+          <div class="scanner-frame"></div>
+        </div>
+        <p id="qr-scanner-status" style="margin:12px 0 0;font-size:var(--text-xs);color:var(--ink-secondary);text-align:center;">
+          ${escapeHTML(ui.qrScannerStatus)}
+        </p>
+      </div>
+    </div>
+  `;
+}
+
 function renderPortals() {
   const parts = [];
   if (ui.drawerStudentId && store.state.role === 'teacher') {
@@ -417,6 +709,9 @@ function renderPortals() {
   }
   if (ui.popover) {
     parts.push(renderPopover());
+  }
+  if (ui.qrScannerOpen) {
+    parts.push(renderQrScannerOverlay());
   }
   if (ui.loginOpen) {
     parts.push(
@@ -436,7 +731,9 @@ function render() {
     ? '[data-global-search]'
     : activeEl?.matches?.('[data-verb-list-search]')
       ? '[data-verb-list-search]'
-      : null;
+      : activeEl?.matches?.('[data-note-search]')
+        ? '[data-note-search]'
+        : null;
   const selStart = focusedAttr ? activeEl.selectionStart : null;
 
   appRoot.innerHTML = `
@@ -448,13 +745,13 @@ function render() {
           ${renderMainView()}
         </main>
       </div>
+      ${renderMobileBottomNav()}
     </div>
   `;
 
-  // Clear one-shot stage animation flag after painting
   ui.studio.stageAnim = '';
-
   renderPortals();
+  ensureLiveTicker();
 
   if (focusedAttr) {
     const nextEl = appRoot.querySelector(focusedAttr);
@@ -494,9 +791,9 @@ function exportAttendanceCSV() {
 }
 
 // --- Event Delegation ---
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-toggle-new-announcement], [data-ann-filter], [data-toggle-ann-pin], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-toggle-studied]'
   );
   if (!target) return;
 
@@ -524,6 +821,133 @@ document.addEventListener('click', (e) => {
       initStudioDeck(store.state.activeStudentId, ui.studio.groupFilter);
     }
     render();
+    return;
+  }
+
+  if (target.hasAttribute('data-quick-start-qr')) {
+    ui.teacherRoute = 'attendance';
+    ui.attMode = 'daily';
+    store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'rolling15' });
+    await refreshLiveQrState(true);
+    render();
+    showToast('15 saniyelik canlı QR yoklama başlatıldı!');
+    return;
+  }
+
+  if (target.hasAttribute('data-start-live-att')) {
+    const mode = target.getAttribute('data-start-live-att') || 'rolling15';
+    store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode });
+    await refreshLiveQrState(true);
+    render();
+    showToast(mode === 'quick15' ? '15 saniyelik tek atımlık yoklama başladı!' : '15 sn dönen QR yoklama açıldı!');
+    return;
+  }
+
+  if (target.hasAttribute('data-close-live-att')) {
+    const action = target.getAttribute('data-close-live-att');
+    store.closeLiveAttendanceSession({ markUncheckedAbsent: action === 'mark-absent' });
+    showToast(
+      action === 'mark-absent'
+        ? 'Yoklama kapatıldı; onay vermeyenler Gelmedi işaretlendi.'
+        : 'Canlı QR yoklama kapatıldı.'
+    );
+    return;
+  }
+
+  if (target.hasAttribute('data-quick-new-announcement')) {
+    ui.teacherRoute = 'announcements';
+    ui.showNewAnnouncement = true;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-quick-new-mission')) {
+    ui.teacherRoute = 'missions';
+    ui.showNewMission = true;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-new-announcement')) {
+    ui.showNewAnnouncement = !ui.showNewAnnouncement;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-ann-filter')) {
+    ui.annFilter = target.getAttribute('data-ann-filter');
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-ann-pin')) {
+    store.toggleAnnouncementPin(target.getAttribute('data-toggle-ann-pin'));
+    return;
+  }
+
+  if (target.hasAttribute('data-delete-ann')) {
+    store.deleteAnnouncement(target.getAttribute('data-delete-ann'));
+    showToast('Duyuru silindi.');
+    return;
+  }
+
+  if (target.hasAttribute('data-delete-mission')) {
+    store.deleteMission(target.getAttribute('data-delete-mission'));
+    showToast('Görev silindi.');
+    return;
+  }
+
+  // Student Notes actions
+  if (target.hasAttribute('data-toggle-new-note')) {
+    ui.showNewNote = !ui.showNewNote;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-note-pin')) {
+    store.toggleStudentNotePin(target.getAttribute('data-toggle-note-pin'), store.state.activeStudentId);
+    return;
+  }
+
+  if (target.hasAttribute('data-start-edit-note')) {
+    ui.editingNoteId = target.getAttribute('data-start-edit-note');
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-cancel-edit-note')) {
+    ui.editingNoteId = null;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-delete-note')) {
+    store.deleteStudentNote(target.getAttribute('data-delete-note'), store.state.activeStudentId);
+    showToast('Not silindi.');
+    return;
+  }
+
+  // Delegated Late Marking by Authorized Student
+  if (target.hasAttribute('data-delegate-mark-late')) {
+    const targetSid = target.getAttribute('data-delegate-mark-late');
+    const cid = target.getAttribute('data-delegate-class');
+    const res = store.markStudentLateByDelegate(store.state.activeStudentId, cid, targetSid);
+    if (res.ok) {
+      const st = store.getStudentById(targetSid);
+      showToast(`${store.getStudentDisplayName(st)} Geç olarak işaretlendi (${res.time}).`);
+    } else {
+      showToast(res.error);
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-open-qr-scanner')) {
+    startQrScanner();
+    return;
+  }
+
+  if (target.hasAttribute('data-close-qr-scanner')) {
+    stopQrScanner();
     return;
   }
 
@@ -575,8 +999,8 @@ document.addEventListener('click', (e) => {
     const granted = store.toggleStudentPlusMinusPermission(sid);
     showToast(
       granted
-        ? `${store.getStudentDisplayName(st)} artık Artı/Eksi atayabilir.`
-        : `${store.getStudentDisplayName(st)} Artı/Eksi yetkisi kaldırıldı.`
+        ? `${store.getStudentDisplayName(st)} artık Artı/Eksi ve Geç Yoklama yetkili.`
+        : `${store.getStudentDisplayName(st)} yetkisi kaldırıldı.`
     );
     return;
   }
@@ -716,10 +1140,12 @@ document.addEventListener('click', (e) => {
 
   if (target.hasAttribute('data-logout')) {
     stopAudio();
+    stopQrScanner();
     ui.loginOpen = true;
     ui.loginTab = 'student';
     ui.loginAllowClose = false;
     ui.loginError = '';
+    ui.checkinMsg = null;
     ui.mobileMenuOpen = false;
     ui.drawerStudentId = null;
     ui.popover = null;
@@ -750,7 +1176,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  // --- Irregular Verbs Studio (Bug-Free Locked currentVerbId) ---
+  // --- Irregular Verbs Studio ---
   if (target.hasAttribute('data-studio-mode')) {
     stopAudio();
     ui.studio.mode = target.getAttribute('data-studio-mode');
@@ -783,7 +1209,6 @@ document.addEventListener('click', (e) => {
     const isKnow = grade === 'know';
     ui.studio.sessionTotal++;
     if (isKnow) ui.studio.sessionCorrect++;
-    // Advance cleanly on stable deckIds BEFORE store mutation notifies render
     advanceStudioCard();
     store.recordVerbAttempt(store.state.activeStudentId, verbId, isKnow, isKnow ? 'mastered' : 'review');
     showToast(isKnow ? 'Pekiştirildi olarak kaydedildi.' : 'Tekrar listesine eklendi.');
@@ -848,6 +1273,11 @@ document.addEventListener('input', (e) => {
     render();
     return;
   }
+  if (e.target.matches('[data-note-search]')) {
+    ui.noteSearch = e.target.value;
+    render();
+    return;
+  }
   if (e.target.matches('#drill-v2')) ui.studio.drillV2 = e.target.value;
   if (e.target.matches('#drill-v3')) ui.studio.drillV3 = e.target.value;
 });
@@ -873,7 +1303,54 @@ document.addEventListener('change', (e) => {
 });
 
 // Form submissions
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
+  if (e.target.matches('[data-self-checkin-form]')) {
+    e.preventDefault();
+    const code6 = new FormData(e.target).get('code6')?.toString().trim();
+    await handleStudentSelfCheckin(code6);
+    return;
+  }
+
+  if (e.target.matches('[data-new-announcement-form]')) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    store.addAnnouncement({
+      classId: fd.get('classId'),
+      title: fd.get('title'),
+      body: fd.get('body'),
+      pinned: Boolean(fd.get('pinned')),
+    });
+    ui.showNewAnnouncement = false;
+    showToast('Duyuru yayınlandı.');
+    return;
+  }
+
+  if (e.target.matches('[data-new-note-form]')) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    store.addStudentNote(store.state.activeStudentId, {
+      title: fd.get('title'),
+      body: fd.get('body'),
+      pinned: Boolean(fd.get('pinned')),
+    });
+    ui.showNewNote = false;
+    showToast('Notun kaydedildi.');
+    return;
+  }
+
+  if (e.target.matches('[data-edit-note-form]')) {
+    e.preventDefault();
+    const nid = e.target.getAttribute('data-edit-note-form');
+    const fd = new FormData(e.target);
+    store.updateStudentNote(nid, store.state.activeStudentId, {
+      title: fd.get('title'),
+      body: fd.get('body'),
+    });
+    ui.editingNoteId = null;
+    showToast('Not güncellendi.');
+    return;
+  }
+
   if (e.target.matches('[data-pm-submit-form]') && ui.popover) {
     e.preventDefault();
     const reason = (new FormData(e.target).get('reason') || '').toString().trim();
@@ -893,14 +1370,14 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     store.addMission({
-      classId: store.state.activeClassId,
+      classId: fd.get('classId') || store.state.activeClassId,
       type: fd.get('type'),
       title: fd.get('title'),
       description: fd.get('description') || '',
       dueDate: fd.get('dueDate'),
     });
     ui.showNewMission = false;
-    showToast('Yeni çalışma konusu eklendi.');
+    showToast('Yeni görev yayınlandı.');
     return;
   }
 
@@ -968,6 +1445,7 @@ document.addEventListener('submit', (e) => {
     }
     ui.loginOpen = false;
     ui.loginError = '';
+    ui.checkinMsg = null;
     ui.studentRoute = 'student-home';
     ui.delegateGroupId = found.groupIds?.[0] || null;
     ui.searchQuery = '';
@@ -993,7 +1471,6 @@ document.addEventListener('submit', (e) => {
     return;
   }
 
-  // Drill submission: stays LOCKED on the exact submitted verb so it NEVER skips or marks another verb!
   if (e.target.matches('[data-studio-drill-form]')) {
     e.preventDefault();
     if (ui.studio.drillResult) {
@@ -1013,7 +1490,6 @@ document.addEventListener('submit', (e) => {
     ui.studio.drillV2 = ansV2;
     ui.studio.drillV3 = ansV3;
 
-    // Accept "was" or "were" or "was/were" for "be"
     const v2Ok =
       verb.id === 'be'
         ? ['was', 'were', 'was/were', 'was / were'].includes(ansV2)
@@ -1021,7 +1497,6 @@ document.addEventListener('submit', (e) => {
     const v3Ok = ansV3 === verb.v3.toLowerCase();
     const allOk = v2Ok && v3Ok;
 
-    // Lock currentVerbId to THIS verb until the student clicks "Sonraki Fiile Geç"
     ui.studio.currentVerbId = verb.id;
     ui.studio.drillResult = { v2Ok, v3Ok, allOk };
     ui.studio.stageAnim = allOk ? 'ok' : 'wrong';
@@ -1037,10 +1512,11 @@ document.addEventListener('submit', (e) => {
   }
 });
 
-// Keyboard shortcuts
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (ui.popover) {
+    if (ui.qrScannerOpen) {
+      stopQrScanner();
+    } else if (ui.popover) {
       ui.popover = null;
       renderPortals();
     } else if (ui.drawerStudentId) {
@@ -1053,7 +1529,6 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Space to flip card in flashcard mode when not typing in an input
   if (
     e.code === 'Space' &&
     store.state.role === 'student' &&

@@ -1,12 +1,60 @@
 import { createSeedState, getDateOffset, AVATAR_TONES } from './data/seed.js';
 import { IRREGULAR_VERBS, VERB_GROUPS } from './data/verbs.js';
+import { generateSessionSecret, verifyRollingCode, WINDOW_SECONDS } from './security/attendanceCrypto.js';
 
-const STORAGE_KEY = 'bbt_english_state_v3';
+const STORAGE_KEY = 'bbt_english_state_v4';
+const CHANNEL_NAME = 'bbt_english_live_sync_v4';
+
+function formatTimeHM(dt = new Date()) {
+  return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+}
 
 class Store {
   constructor() {
     this.state = this.load();
     this.listeners = new Set();
+    this.channel = null;
+    this.initCrossTabSync();
+  }
+
+  initCrossTabSync() {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        this.channel = new BroadcastChannel(CHANNEL_NAME);
+        this.channel.onmessage = () => {
+          this.reloadFromStorage();
+        };
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (e) => {
+          if (e.key === STORAGE_KEY) this.reloadFromStorage();
+        });
+      }
+    } catch {
+      // Ignore BroadcastChannel restriction
+    }
+  }
+
+  reloadFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.version !== 4) return;
+      // Preserve THIS tab's local session identity (role, activeStudentId, activeClassId) while syncing shared classroom data!
+      const keepRole = this.state.role;
+      const keepStudentId = this.state.activeStudentId;
+      const keepClassId = this.state.activeClassId;
+      this.state = {
+        ...parsed,
+        role: keepRole,
+        activeStudentId: keepStudentId,
+        activeClassId: parsed.classes.some((c) => c.id === keepClassId) ? keepClassId : parsed.activeClassId,
+      };
+      this.listeners.forEach((fn) => fn(this.state));
+    } catch {
+      // ignore
+    }
   }
 
   load() {
@@ -14,7 +62,7 @@ class Store {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 3 && Array.isArray(parsed.students) && Array.isArray(parsed.classes)) {
+        if (parsed && parsed.version === 4 && Array.isArray(parsed.students) && Array.isArray(parsed.classes)) {
           return parsed;
         }
       }
@@ -39,8 +87,15 @@ class Store {
     return () => this.listeners.delete(fn);
   }
 
-  notify() {
+  notify(broadcast = true) {
     this.save();
+    if (broadcast && this.channel) {
+      try {
+        this.channel.postMessage({ ts: Date.now() });
+      } catch {
+        // ignore
+      }
+    }
     this.listeners.forEach((fn) => fn(this.state));
   }
 
@@ -88,9 +143,10 @@ class Store {
     return `background:${tone.bg};color:${tone.fg};`;
   }
 
+  // --- Missions (supports single group OR 'all' groups) ---
   getClassMissions(classId = this.state.activeClassId) {
     return this.state.missions
-      .filter((m) => m.classId === classId)
+      .filter((m) => m.classId === classId || m.classId === 'all')
       .sort((a, b) => (a.dueDate > b.dueDate ? 1 : -1));
   }
 
@@ -99,11 +155,248 @@ class Store {
     if (!st) return [];
     const groupSet = new Set(st.groupIds || []);
     return this.state.missions
-      .filter((m) => groupSet.has(m.classId))
+      .filter((m) => m.classId === 'all' || groupSet.has(m.classId))
       .sort((a, b) => (a.dueDate > b.dueDate ? 1 : -1));
   }
 
-  // --- Attendance Selectors (strictly isolated per group + date) ---
+  // --- Announcements (Duyuru Paneli) ---
+  getAnnouncements(filterClassId = null) {
+    const list = (this.state.announcements || []).filter((a) => {
+      if (!filterClassId || filterClassId === 'all') return true;
+      return a.classId === 'all' || a.classId === filterClassId;
+    });
+    return [...list].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return a.date < b.date ? 1 : -1;
+    });
+  }
+
+  getStudentAnnouncements(studentId) {
+    const st = this.getStudentById(studentId);
+    if (!st) return [];
+    const groupSet = new Set(st.groupIds || []);
+    return [...(this.state.announcements || [])]
+      .filter((a) => a.classId === 'all' || groupSet.has(a.classId))
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return a.date < b.date ? 1 : -1;
+      });
+  }
+
+  addAnnouncement({ classId, title, body, pinned = false }) {
+    const ann = {
+      id: `ann-${Date.now()}`,
+      classId: classId || 'all',
+      title: String(title || '').trim(),
+      body: String(body || '').trim(),
+      pinned: Boolean(pinned),
+      date: getDateOffset(0),
+      author: this.state.teacherName,
+    };
+    if (!this.state.announcements) this.state.announcements = [];
+    this.state.announcements.unshift(ann);
+    this.notify();
+    return ann;
+  }
+
+  toggleAnnouncementPin(id) {
+    const ann = (this.state.announcements || []).find((a) => a.id === id);
+    if (!ann) return;
+    ann.pinned = !ann.pinned;
+    this.notify();
+  }
+
+  deleteAnnouncement(id) {
+    this.state.announcements = (this.state.announcements || []).filter((a) => a.id !== id);
+    this.notify();
+  }
+
+  // --- Private Student Study Notes (Notlarım) ---
+  getStudentNotes(studentId) {
+    return [...(this.state.studentNotes || [])]
+      .filter((n) => n.studentId === studentId)
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (a.updatedAt || '') < (b.updatedAt || '') ? 1 : -1;
+      });
+  }
+
+  addStudentNote(studentId, { title, body, pinned = false }) {
+    const note = {
+      id: `note-${Date.now()}`,
+      studentId,
+      title: String(title || 'Başlıksız Not').trim(),
+      body: String(body || '').trim(),
+      pinned: Boolean(pinned),
+      updatedAt: getDateOffset(0),
+    };
+    if (!this.state.studentNotes) this.state.studentNotes = [];
+    this.state.studentNotes.unshift(note);
+    this.notify();
+    return note;
+  }
+
+  updateStudentNote(noteId, studentId, { title, body }) {
+    const note = (this.state.studentNotes || []).find((n) => n.id === noteId && n.studentId === studentId);
+    if (!note) return;
+    if (title !== undefined) note.title = String(title).trim() || 'Başlıksız Not';
+    if (body !== undefined) note.body = String(body).trim();
+    note.updatedAt = getDateOffset(0);
+    this.notify();
+  }
+
+  toggleStudentNotePin(noteId, studentId) {
+    const note = (this.state.studentNotes || []).find((n) => n.id === noteId && n.studentId === studentId);
+    if (!note) return;
+    note.pinned = !note.pinned;
+    this.notify();
+  }
+
+  deleteStudentNote(noteId, studentId) {
+    this.state.studentNotes = (this.state.studentNotes || []).filter(
+      (n) => !(n.id === noteId && n.studentId === studentId)
+    );
+    this.notify();
+  }
+
+  // --- Live 15-Second Anti-Cheat QR Attendance Sessions ---
+  getActiveLiveSession() {
+    const sess = this.state.liveSession;
+    if (!sess || !sess.isOpen) return null;
+    if (sess.closesAt && Date.now() > sess.closesAt) {
+      sess.isOpen = false;
+      this.notify();
+      return null;
+    }
+    return sess;
+  }
+
+  startLiveAttendanceSession({ classId = this.state.activeClassId, mode = 'rolling15' } = {}) {
+    const now = Date.now();
+    const session = {
+      id: `att-${now.toString(36)}`,
+      classId,
+      date: this.state.selectedDate || getDateOffset(0),
+      secret: generateSessionSecret(),
+      mode, // 'rolling15' (rotates every 15s until closed) | 'quick15' (auto-closes after 15s)
+      isOpen: true,
+      openedAt: now,
+      closesAt: mode === 'quick15' ? now + WINDOW_SECONDS * 1000 : null,
+      checkIns: [],
+      deviceLocks: {}, // { [deviceHash]: studentId }
+    };
+    this.state.liveSession = session;
+    this.notify();
+    return session;
+  }
+
+  closeLiveAttendanceSession({ markUncheckedAbsent = false } = {}) {
+    const sess = this.state.liveSession;
+    if (!sess) return;
+    sess.isOpen = false;
+    if (markUncheckedAbsent) {
+      const key = `${sess.classId}::${sess.date}`;
+      if (!this.state.attendance[key]) this.state.attendance[key] = {};
+      this.getClassStudents(sess.classId).forEach((s) => {
+        if (!this.state.attendance[key][s.id]?.status) {
+          this.state.attendance[key][s.id] = { status: 'absent', note: '' };
+        }
+      });
+    }
+    this.notify();
+  }
+
+  async submitSelfAttendance({ studentId, code6, deviceHash, sessionId = null }) {
+    const sess = this.getActiveLiveSession();
+    if (!sess || (sessionId && sess.id !== sessionId)) {
+      return { ok: false, error: 'Şu an açık bir canlı yoklama oturumu yok veya süresi doldu.' };
+    }
+
+    const student = this.getStudentById(studentId);
+    if (!student) return { ok: false, error: 'Öğrenci kaydı bulunamadı.' };
+
+    if (!(student.groupIds || []).includes(sess.classId)) {
+      const grp = this.getClassById(sess.classId);
+      return {
+        ok: false,
+        error: `${grp?.name || 'Bu grup'} listenizde görünmüyor. Telafi katılımı için öğretmene bildirin.`,
+      };
+    }
+
+    // 1. Verify rolling 15-second HMAC code
+    const check = await verifyRollingCode(sess.secret, code6);
+    if (!check.valid) {
+      return { ok: false, error: check.reason };
+    }
+
+    // 2. Enforce 1 Device = 1 Student per session
+    const lockedOwner = sess.deviceLocks?.[deviceHash];
+    if (lockedOwner && lockedOwner !== student.id) {
+      return {
+        ok: false,
+        error: 'Bu cihazdan bu ders oturumu için zaten yoklama alındı. Başka öğrenci adına tekrar kullanılamaz.',
+      };
+    }
+
+    // 3. Record attendance & device lock
+    const nowTime = formatTimeHM(new Date());
+    const key = `${sess.classId}::${sess.date}`;
+    if (!this.state.attendance[key]) this.state.attendance[key] = {};
+    this.state.attendance[key][student.id] = {
+      status: 'present',
+      note: `QR ile onayladı · ${nowTime}`,
+    };
+
+    if (!sess.deviceLocks) sess.deviceLocks = {};
+    sess.deviceLocks[deviceHash] = student.id;
+
+    if (!sess.checkIns.some((c) => c.studentId === student.id)) {
+      sess.checkIns.unshift({
+        studentId: student.id,
+        studentName: this.getStudentDisplayName(student),
+        time: nowTime,
+      });
+    }
+    this.notify();
+    return {
+      ok: true,
+      groupName: this.getClassById(sess.classId)?.name || sess.classId,
+      time: nowTime,
+    };
+  }
+
+  // Delegated Student ("Yetkili Öğrenci") can ONLY mark OTHER students as LATE ('late'), never self, never overwrite 'present'
+  markStudentLateByDelegate(delegateStudentId, classId, targetStudentId) {
+    const delegate = this.getStudentById(delegateStudentId);
+    if (!delegate || !delegate.canManagePlusMinus) {
+      return { ok: false, error: 'Geç yoklama işaretleme yetkiniz bulunmuyor.' };
+    }
+    if (delegateStudentId === targetStudentId) {
+      return { ok: false, error: 'Kendi yoklama durumunuzu değiştiremezsiniz.' };
+    }
+    if (!(delegate.groupIds || []).includes(classId)) {
+      return { ok: false, error: 'Yalnızca kayıtlı olduğunuz gruplarda işlem yapabilirsiniz.' };
+    }
+
+    const today = this.state.selectedDate || getDateOffset(0);
+    const key = `${classId}::${today}`;
+    if (!this.state.attendance[key]) this.state.attendance[key] = {};
+    const existing = this.state.attendance[key][targetStudentId];
+    if (existing?.status === 'present') {
+      return { ok: false, error: 'Bu öğrenci zaten Geldi olarak kayıtlı.' };
+    }
+
+    const time = formatTimeHM(new Date());
+    const delegateName = this.getStudentDisplayName(delegate);
+    this.state.attendance[key][targetStudentId] = {
+      status: 'late',
+      note: `Yetkili: ${delegateName} · ${time}`,
+    };
+    this.notify();
+    return { ok: true, time };
+  }
+
+  // --- Attendance Selectors ---
   getAttendanceForDate(classId = this.state.activeClassId, date = this.state.selectedDate) {
     const key = `${classId}::${date}`;
     return this.state.attendance[key] || {};
@@ -257,18 +550,18 @@ class Store {
         this.state.activeClassId = st.groupIds[0];
       }
     }
-    this.notify();
+    this.notify(false);
   }
 
   setActiveClass(classId) {
     if (!this.getClassById(classId)) return;
     this.state.activeClassId = classId;
-    this.notify();
+    this.notify(false);
   }
 
   setSelectedDate(date) {
     this.state.selectedDate = date;
-    this.notify();
+    this.notify(false);
   }
 
   // --- Group Management ---
@@ -408,7 +701,7 @@ class Store {
     this.notify();
   }
 
-  // --- Irregular Verbs & Study Topics ---
+  // --- Irregular Verbs & Missions ---
   recordVerbAttempt(studentId, verbId, isCorrect, explicitStatus = null) {
     const student = this.getStudentById(studentId);
     if (!student) return;
@@ -442,7 +735,7 @@ class Store {
   addMission({ classId, type, title, description, dueDate }) {
     const mission = {
       id: `m-${Date.now()}`,
-      classId,
+      classId: classId || this.state.activeClassId,
       type,
       title: title.trim(),
       description: description.trim(),
@@ -451,6 +744,11 @@ class Store {
     this.state.missions.unshift(mission);
     this.notify();
     return mission;
+  }
+
+  deleteMission(missionId) {
+    this.state.missions = this.state.missions.filter((m) => m.id !== missionId);
+    this.notify();
   }
 
   addStudent({ groupIds, name, number, canManagePlusMinus = false }) {
