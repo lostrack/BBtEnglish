@@ -30,14 +30,20 @@ export function buildVerbDeckIds(studentId, groupFilter) {
   return IRREGULAR_VERBS.filter((v) => v.group === groupFilter).map((v) => v.id);
 }
 
-// 1. STUDENT HOME ("Ana Sayfa") — Warm, Uncluttered Study Workspace
-export function renderStudentHomeView(studentId, { checkinMsg = null, checkinCodePrefill = '' } = {}) {
+// 1. STUDENT HOME ("Ana Sayfa") — Warm, Uncluttered Study Workspace + Mini XP Ranking
+export function renderStudentHomeView(studentId, { checkinMsg = null, checkinCodePrefill = '', lbScope = 'group' } = {}) {
   const student = store.getStudentById(studentId);
   if (!student) return '';
   const displayName = store.getStudentDisplayName(student);
   const groups = store.getStudentGroups(student.id);
+  const primaryGroupId = groups[0]?.id || 'all';
   const verbStats = store.getStudentVerbStats(student.id);
   const oxfordStats = store.getStudentOxfordStats(student.id);
+  const xpInfo = store.getStudentXp(student.id);
+  const leaderboard = store.getLeaderboard({ groupId: lbScope === 'group' ? primaryGroupId : 'all' });
+  const myEntry = leaderboard.find((r) => r.student.id === student.id);
+  const topFive = leaderboard.slice(0, 5);
+  const showMeSeparate = myEntry && myEntry.position > 5;
   const notesCount = store.getStudentNotes(student.id).length;
   const att = store.getStudentAttendanceStats(student.id);
   const attHistory = store.getStudentAttendanceHistory(student.id, 4);
@@ -214,6 +220,65 @@ export function renderStudentHomeView(studentId, { checkinMsg = null, checkinCod
       </div>
 
       <div>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3 class="panel-title">Kelime Puanım & Sıralama</h3>
+              <p class="panel-subtitle">Oxford kelime +10 XP · Fiil +15 XP · Seri +5 XP</p>
+            </div>
+            <div class="mode-tabs" role="tablist">
+              <button type="button" class="mode-tab ${lbScope === 'group' ? 'is-active' : ''}" data-lb-scope="group">Grubum</button>
+              <button type="button" class="mode-tab ${lbScope === 'all' ? 'is-active' : ''}" data-lb-scope="all">Tüm Sınıf</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="xp-summary-bar">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="xp-points-big tabular">${xpInfo.xp} XP</span>
+                  <span class="xp-rank-chip">${escapeHTML(xpInfo.rank.title)}</span>
+                </div>
+                <div class="text-xs text-muted" style="margin-top:3px;">
+                  ${xpInfo.rank.remaining > 0 ? `Sonraki seviye için ${xpInfo.rank.remaining} XP kaldı` : 'En üst seviyedesin!'}
+                  ${myEntry ? ` · Sıran: #${myEntry.position}` : ''}
+                </div>
+              </div>
+              <div style="text-align:right;font-size:0.72rem;color:var(--ink-secondary);">
+                <div><strong>${xpInfo.oxfordMastered}</strong> Oxford · <strong>${xpInfo.verbMastered}</strong> Fiil</div>
+                <div>${xpInfo.streak} gün seri</div>
+              </div>
+              <div class="xp-progress-track">
+                <div class="xp-progress-fill" style="width:${xpInfo.rank.pct}%;"></div>
+              </div>
+            </div>
+
+            <div class="lb-list">
+              ${topFive
+                .map((row) => {
+                  const isMe = row.student.id === student.id;
+                  const posCls = row.position <= 3 ? `pos-${row.position}` : '';
+                  return `
+                    <div class="lb-row ${isMe ? 'is-me' : ''}">
+                      <span class="lb-pos ${posCls} tabular">${row.position}</span>
+                      <span class="lb-name">${escapeHTML(row.displayName)}${isMe ? ' (Sen)' : ''}</span>
+                      <span class="text-xs text-muted">${escapeHTML(row.rank.title)}</span>
+                      <span class="lb-xp tabular">${row.xp} XP</span>
+                    </div>
+                  `;
+                })
+                .join('')}
+              ${showMeSeparate ? `
+                <div class="lb-row is-me" style="margin-top:4px;">
+                  <span class="lb-pos tabular">${myEntry.position}</span>
+                  <span class="lb-name">${escapeHTML(myEntry.displayName)} (Sen)</span>
+                  <span class="text-xs text-muted">${escapeHTML(myEntry.rank.title)}</span>
+                  <span class="lb-xp tabular">${myEntry.xp} XP</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
         <div class="panel">
           <div class="panel-header">
             <div>

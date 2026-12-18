@@ -200,33 +200,28 @@ export function renderTeacherOverview({ searchQuery = '' }) {
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2 class="panel-title">Son Duyurular</h2>
-              <p class="panel-subtitle">Öğrencilerin Ana Sayfasında görünen duyurular</p>
+              <h2 class="panel-title">Kelime & Fiil Sıralaması</h2>
+              <p class="panel-subtitle">${escapeHTML(activeClass.name)} · En aktif ilk 5 öğrenci</p>
             </div>
-            <button class="btn btn-ghost btn-sm" data-nav="announcements">Tümü</button>
           </div>
-          <div class="panel-body-flush">
-            ${
-              recentAnnouncements.length === 0
-                ? `<div class="empty-state"><p class="empty-state-desc">Henüz duyuru yayınlanmadı.</p></div>`
-                : `<div class="list-rows">
-                    ${recentAnnouncements
-                      .map(
-                        (a) => `
-                      <div class="list-row">
-                        <div class="list-row-main">
-                          <div class="list-row-title">${escapeHTML(a.title)}</div>
-                          <div class="list-row-sub">${formatShortDateTR(a.date)} · ${
-                            a.classId === 'all' ? 'Tüm Gruplar' : escapeHTML(store.getClassById(a.classId)?.name || '')
-                          }</div>
-                        </div>
-                        ${a.pinned ? `<span class="status-badge late">${icons.pin(12)}</span>` : ''}
-                      </div>
-                    `
-                      )
-                      .join('')}
-                  </div>`
-            }
+          <div class="panel-body">
+            <div class="lb-list">
+              ${store
+                .getLeaderboard({ groupId: activeClass.id })
+                .slice(0, 5)
+                .map((row) => {
+                  const posCls = row.position <= 3 ? `pos-${row.position}` : '';
+                  return `
+                    <button type="button" class="lb-row" style="width:100%;text-align:left;cursor:pointer;" data-open-student="${row.student.id}">
+                      <span class="lb-pos ${posCls} tabular">${row.position}</span>
+                      <span class="lb-name">${escapeHTML(row.displayName)}</span>
+                      <span class="text-xs text-muted">${row.oxfordMastered} klm · ${row.verbMastered} fiil</span>
+                      <span class="lb-xp tabular">${row.xp} XP</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
           </div>
         </div>
 
