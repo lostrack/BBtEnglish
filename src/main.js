@@ -9,6 +9,7 @@ import {
   stopAudio,
 } from './audio.js';
 import {
+  WINDOW_SECONDS,
   computeRollingCode,
   getTimeStep,
   getSecondsRemaining,
@@ -76,8 +77,9 @@ const ui = {
   helpPlatform: detectDefaultMobilePlatform(),
   deferredInstallPrompt: null,
   liveQr: {
+    sessionId: null,
     code6: '000000',
-    secondsLeft: 15,
+    secondsLeft: WINDOW_SECONDS,
     lastStep: -1,
   },
   checkinMsg: null,
@@ -167,34 +169,48 @@ function showToast(message) {
   }, 2400);
 }
 
-// --- Live 15-Second Rolling QR Ticker ---
+// --- Live 25-Second Session-Anchored Rolling QR Ticker ---
 let liveTicker = null;
+
+function resetLiveQrTicker() {
+  if (liveTicker) {
+    clearInterval(liveTicker);
+    liveTicker = null;
+  }
+  ui.liveQr = {
+    sessionId: null,
+    code6: '000000',
+    secondsLeft: WINDOW_SECONDS,
+    lastStep: -1,
+  };
+}
 
 async function refreshLiveQrState(forceRender = false) {
   const sess = store.getActiveLiveSession();
   if (!sess) {
-    if (liveTicker) {
-      clearInterval(liveTicker);
-      liveTicker = null;
-    }
+    resetLiveQrTicker();
     return;
   }
 
   const now = store.getServerNowMs();
+  const openedAt = Number(sess.openedAt) || now;
   const secLeft =
     sess.mode === 'quick15' && sess.closesAt
       ? Math.max(0, Math.ceil((sess.closesAt - now) / 1000))
-      : getSecondsRemaining(now);
+      : getSecondsRemaining(now, openedAt, WINDOW_SECONDS);
 
   if (sess.mode === 'quick15' && secLeft <= 0) {
+    resetLiveQrTicker();
     await store.closeLiveAttendanceSession({ markUncheckedAbsent: false });
-    showToast('15 saniyelik hızlı yoklama tamamlandı.');
+    showToast('25 saniyelik hızlı yoklama tamamlandı.');
     return;
   }
 
-  const step = getTimeStep(now);
-  const stepChanged = step !== ui.liveQr.lastStep;
-  ui.liveQr.secondsLeft = Math.max(1, secLeft);
+  const step = getTimeStep(now, openedAt, WINDOW_SECONDS);
+  const sessionChanged = sess.id !== ui.liveQr.sessionId;
+  const stepChanged = sessionChanged || step !== ui.liveQr.lastStep;
+  ui.liveQr.sessionId = sess.id;
+  ui.liveQr.secondsLeft = Math.max(1, Math.min(WINDOW_SECONDS, secLeft));
 
   if ((stepChanged || forceRender) && sess.secret) {
     ui.liveQr.lastStep = step;
@@ -218,7 +234,7 @@ async function refreshLiveQrState(forceRender = false) {
   if (pillSvg) {
     const r = 24;
     const circ = 2 * Math.PI * r;
-    const offset = circ * (1 - ui.liveQr.secondsLeft / 15);
+    const offset = circ * (1 - ui.liveQr.secondsLeft / WINDOW_SECONDS);
     const arc = pillSvg.querySelectorAll('circle')[1];
     const txt = pillSvg.querySelector('text');
     if (arc) arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
@@ -234,8 +250,7 @@ function ensureLiveTicker() {
     refreshLiveQrState(true);
     liveTicker = setInterval(() => refreshLiveQrState(false), 1000);
   } else if (!sess && liveTicker) {
-    clearInterval(liveTicker);
-    liveTicker = null;
+    resetLiveQrTicker();
   }
   // Keep lightweight cloud poll every 3s on Student Home / Teacher Attendance so live sessions appear instantly even on strict Wi-Fi
   if (!liveSessionPoller) {
@@ -437,7 +452,7 @@ function getPageTitle() {
   }
   const map = {
     overview: 'Sınıf Genel Bakış',
-    attendance: 'Yoklama & 15sn QR',
+    attendance: 'Yoklama & 25sn QR',
     'plus-minus': 'Artı / Eksi Defteri',
     missions: 'Görevler & Fiiller',
     students: 'Öğrenciler & Gruplar',
@@ -455,7 +470,7 @@ function renderSidebar() {
 
   const teacherNav = [
     { id: 'overview', label: 'Genel Bakış', icon: icons.overview(17) },
-    { id: 'attendance', label: 'Yoklama & 15sn QR', icon: icons.attendance(17) },
+    { id: 'attendance', label: 'Yoklama & 25sn QR', icon: icons.attendance(17) },
     { id: 'plus-minus', label: 'Artı / Eksi', icon: icons.plusMinus(17) },
     { id: 'missions', label: 'Görevler & Fiiller', icon: icons.missions(17) },
     {
@@ -976,11 +991,18 @@ document.addEventListener('click', async (e) => {
     ui.teacherRoute = 'attendance';
     ui.attMode = 'daily';
     try {
+      resetLiveQrTicker();
       const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'rolling15' });
-      if (res?.code6) ui.liveQr.code6 = res.code6;
-      await refreshLiveQrState(true);
+      if (res?.session) {
+        ui.liveQr = {
+          sessionId: res.session.id,
+          code6: res.code6 || '000000',
+          secondsLeft: WINDOW_SECONDS,
+          lastStep: 0,
+        };
+      }
       render();
-      showToast('15 saniyelik canlı QR yoklama başlatıldı!');
+      showToast('Yeni 25 saniyelik canlı QR yoklama başlatıldı!');
     } catch (err) {
       showToast(err.message || 'Canlı yoklama başlatılamadı.');
     }
@@ -990,11 +1012,18 @@ document.addEventListener('click', async (e) => {
   if (target.hasAttribute('data-start-live-att')) {
     const mode = target.getAttribute('data-start-live-att') || 'rolling15';
     try {
+      resetLiveQrTicker();
       const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode });
-      if (res?.code6) ui.liveQr.code6 = res.code6;
-      await refreshLiveQrState(true);
+      if (res?.session) {
+        ui.liveQr = {
+          sessionId: res.session.id,
+          code6: res.code6 || '000000',
+          secondsLeft: WINDOW_SECONDS,
+          lastStep: 0,
+        };
+      }
       render();
-      showToast(mode === 'quick15' ? '15 saniyelik tek atımlık yoklama başladı!' : '15 sn dönen QR yoklama açıldı!');
+      showToast(mode === 'quick15' ? '25 saniyelik tek atımlık yoklama başladı!' : 'Yeni 25 sn dönen QR yoklama açıldı!');
     } catch (err) {
       showToast(err.message || 'Canlı yoklama başlatılamadı.');
     }
@@ -1003,6 +1032,7 @@ document.addEventListener('click', async (e) => {
 
   if (target.hasAttribute('data-close-live-att')) {
     const action = target.getAttribute('data-close-live-att');
+    resetLiveQrTicker();
     await store.closeLiveAttendanceSession({ markUncheckedAbsent: action === 'mark-absent' });
     showToast(
       action === 'mark-absent'

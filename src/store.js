@@ -44,6 +44,7 @@ class Store {
     this.syncStatus = 'connecting'; // 'connecting' | 'connected' | 'offline'
     this.serverClockOffsetMs = 0;
     this.teacherSessionSecret = null; // Kept in memory ONLY for authenticated teacher tab
+    this.liveSessionSeq = 0;
     this.isHydrating = false;
 
     this.bootstrapCloud();
@@ -122,8 +123,10 @@ class Store {
   }
 
   async refreshLiveSessionOnly() {
+    const seqAtStart = this.liveSessionSeq;
     try {
       const res = await callRpc('get_active_attendance_session', {});
+      if (seqAtStart !== this.liveSessionSeq) return;
       if (res?.server_time_ms) {
         this.serverClockOffsetMs = res.server_time_ms - Date.now();
       }
@@ -598,8 +601,9 @@ class Store {
     this.notify();
   }
 
-  // --- Live 15-Second Server-Verified QR Attendance ---
+  // --- Live 25-Second Server-Verified QR Attendance ---
   async startLiveAttendanceSession({ classId = this.state.activeClassId, mode = 'rolling15' } = {}) {
+    this.liveSessionSeq++;
     const res = await callRpc('teacher_start_attendance_session', {
       p_pin: this.state.teacherPin || '0000',
       p_group_id: classId,
@@ -607,6 +611,7 @@ class Store {
       p_mode: mode,
     });
     if (res?.ok && res.session) {
+      this.liveSessionSeq++;
       if (res.server_time_ms) this.serverClockOffsetMs = res.server_time_ms - Date.now();
       this.teacherSessionSecret = res.session.secret;
       this.state.liveSession = res.session;
@@ -617,13 +622,15 @@ class Store {
   }
 
   async closeLiveAttendanceSession({ markUncheckedAbsent = false } = {}) {
+    this.liveSessionSeq++;
     this.teacherSessionSecret = null;
-    if (this.state.liveSession) this.state.liveSession.isOpen = false;
+    this.state.liveSession = null;
     this.notify();
     await callRpc('teacher_close_attendance_session', {
       p_pin: this.state.teacherPin || '0000',
       p_mark_unchecked_absent: markUncheckedAbsent,
     }).catch(() => null);
+    this.liveSessionSeq++;
     await this.syncFromCloud();
   }
 
