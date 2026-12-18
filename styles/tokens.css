@@ -1,62 +1,61 @@
 /* ==========================================================================
-   BBT English — Bespoke "Velvet Oxford" Design Tokens
-   Eye-Comfort Daylight Silk (default) + Midnight Lacivert ([data-theme="dark"])
+   BBT English — Warm Study-Desk Design System (v5)
+   Daylight Linen Paper (default) + Warm Desk-Lamp Evening ([data-theme="dark"])
+   Zero neon glows, zero tech gradients — calm, human, eye-comfortable.
    ========================================================================== */
 
 :root {
-  /* Core Lacivert Architectural Ramp */
-  --navy-950: #091529;
-  --navy-900: #102342;
-  --navy-850: #152E56;
-  --navy-800: #1B3B6F;
-  --navy-700: #254F91;
-  --navy-600: #3366B3;
-  --navy-100: #E3ECF8;
-  --navy-50: #EDF3FB;
+  /* Matte Bookcloth Lacivert Accent Ramp */
+  --navy-950: #13223A;
+  --navy-900: #182C4B;
+  --navy-850: #1F375C;
+  --navy-800: #264370;
+  --navy-700: #33558A;
+  --navy-600: #4168A3;
+  --navy-100: #E7EEF7;
+  --navy-50: #F2F5FA;
 
-  /* Eye-Comfort Low-Glare Silk Surfaces (never harsh pure white glare) */
-  --canvas: #E9EEF6;
-  --canvas-glow: radial-gradient(circle at 18% 0%, rgba(37, 79, 145, 0.08), transparent 46%),
-                 radial-gradient(circle at 88% 12%, rgba(207, 160, 68, 0.06), transparent 42%);
-  --surface: #FAFBFD;
+  /* Warm Linen Paper Daylight Surfaces */
+  --canvas: #F6F4EF;
+  --surface: #FFFFFF;
   --surface-elevated: #FFFFFF;
-  --surface-subtle: #E5ECF5;
-  --surface-topbar: rgba(250, 251, 253, 0.86);
+  --surface-subtle: #EFECE5;
+  --surface-topbar: rgba(246, 244, 239, 0.92);
 
-  /* Tinted Navy Ink Neutrals (WCAG AA/AAA calibrated) */
-  --ink-primary: #0D1B30;
-  --ink-secondary: #415470;
-  --ink-muted: #5F728F;
-  --ink-on-navy: #F2F6FC;
-  --ink-on-navy-muted: #A4BAD8;
+  /* Warm Charcoal-Navy Ink Neutrals (WCAG AA/AAA) */
+  --ink-primary: #1A2230;
+  --ink-secondary: #4E5869;
+  --ink-muted: #707A8B;
+  --ink-on-navy: #F6F5F1;
+  --ink-on-navy-muted: #B6C2D4;
 
-  /* Defined Sculptural Contours */
-  --border: #C8D4E6;
-  --border-strong: #A7B9D4;
-  --border-inner: rgba(255, 255, 255, 0.85);
-  --border-navy: rgba(255, 255, 255, 0.13);
+  /* Crisp Warm Sand Contours */
+  --border: #E2DDD4;
+  --border-strong: #CCC4B6;
+  --border-inner: rgba(255, 255, 255, 0.7);
+  --border-navy: rgba(255, 255, 255, 0.14);
 
-  /* Calm, High-Legibility Semantic States */
-  --present: #0E6E4B;
-  --present-bg: #E2F4EC;
-  --present-border: #A4DAC3;
+  /* Calm, Muted Semantic States */
+  --present: #1F6E4E;
+  --present-bg: #E6F3EC;
+  --present-border: #B6DAC6;
 
-  --absent: #AD2A2A;
-  --absent-bg: #FCE9E9;
-  --absent-border: #EDB2B2;
+  --absent: #AD3838;
+  --absent-bg: #FBECEC;
+  --absent-border: #E8BCBC;
 
-  --late: #965900;
-  --late-bg: #FDF3DF;
-  --late-border: #EDCB8F;
+  --late: #9A5F16;
+  --late-bg: #FAF2E1;
+  --late-border: #E8CFA0;
 
-  --excused: #1F4E8E;
-  --excused-bg: #E5EFFB;
-  --excused-border: #B3CEF0;
+  --excused: #27538C;
+  --excused-bg: #EBF1FA;
+  --excused-border: #BDD2EE;
 
-  /* Warm Champagne-Brass Signature Accent */
-  --brass: #CFA044;
-  --brass-light: #F3D185;
-  --brass-soft: rgba(207, 160, 68, 0.16);
+  /* Warm Matte Ochre Highlight */
+  --brass: #B57D2A;
+  --brass-light: #DFB76F;
+  --brass-soft: rgba(181, 125, 42, 0.14);
 
   /* Typography — Poppins */
   --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -67,78 +66,76 @@
   --text-sm: 0.8125rem;
   --text-base: 0.925rem;
   --text-md: 1.05rem;
-  --text-lg: 1.325rem;
-  --text-xl: 1.55rem;
+  --text-lg: 1.3rem;
+  --text-xl: 1.52rem;
 
-  /* Sculptural Organic Radii */
-  --radius-xs: 9px;
-  --radius-sm: 13px;
+  /* Friendly Soft Oval Radii */
+  --radius-xs: 10px;
+  --radius-sm: 14px;
   --radius-md: 18px;
-  --radius-lg: 24px;
-  --radius-xl: 28px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
   --radius-full: 999px;
 
-  /* Layered Soft Ceramic Shadows */
-  --shadow-xs: 0 1px 2px rgba(10, 22, 44, 0.05), inset 0 1px 0 var(--border-inner);
-  --shadow-sm: 0 6px 20px rgba(11, 26, 52, 0.065), 0 1px 3px rgba(11, 26, 52, 0.04), inset 0 1px 0 var(--border-inner);
-  --shadow-md: 0 16px 40px rgba(9, 21, 41, 0.14), 0 3px 10px rgba(9, 21, 41, 0.06);
-  --shadow-navy: 0 20px 44px rgba(8, 19, 38, 0.28), 0 4px 12px rgba(8, 19, 38, 0.14);
+  /* Restraint: Gentle Tactile Paper Elevation (No glossy glow) */
+  --shadow-xs: 0 1px 2px rgba(24, 34, 52, 0.04);
+  --shadow-sm: 0 3px 12px rgba(24, 34, 52, 0.05), 0 1px 2px rgba(24, 34, 52, 0.03);
+  --shadow-md: 0 10px 28px rgba(24, 34, 52, 0.10), 0 2px 6px rgba(24, 34, 52, 0.04);
+  --shadow-navy: 0 8px 22px rgba(19, 34, 58, 0.18);
 
   /* Layout */
-  --sidebar-w: 266px;
-  --topbar-h: 66px;
+  --sidebar-w: 256px;
+  --topbar-h: 62px;
 
-  /* Purposeful Motion */
+  /* Quiet, Natural Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
-  --dur-fast: 160ms;
-  --dur-base: 240ms;
+  --ease-spring: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
 }
 
 /* ==========================================================================
-   Eye-Comfort Midnight Lacivert Theme (Zero harsh pure-black glare)
+   Warm Desk-Lamp Evening Theme (Matte slate-navy, zero neon/tech glare)
    ========================================================================== */
 [data-theme="dark"] {
-  --canvas: #081222;
-  --canvas-glow: radial-gradient(circle at 14% 0%, rgba(45, 98, 178, 0.18), transparent 46%),
-                 radial-gradient(circle at 90% 10%, rgba(207, 160, 68, 0.08), transparent 38%);
-  --surface: #0F1E36;
-  --surface-elevated: #142745;
-  --surface-subtle: #162B4C;
-  --surface-topbar: rgba(15, 30, 54, 0.86);
+  --canvas: #141B26;
+  --surface: #1B2433;
+  --surface-elevated: #212C3E;
+  --surface-subtle: #232F42;
+  --surface-topbar: rgba(20, 27, 38, 0.92);
 
-  --navy-100: #193157;
-  --navy-50: #132644;
+  --navy-100: #24334B;
+  --navy-50: #1D293C;
 
-  --ink-primary: #EBF1FA;
-  --ink-secondary: #A6BAD6;
-  --ink-muted: #7F97B8;
+  --ink-primary: #EFECE6;
+  --ink-secondary: #B4BECB;
+  --ink-muted: #8492A6;
 
-  --border: #223A61;
-  --border-strong: #32507F;
-  --border-inner: rgba(255, 255, 255, 0.06);
-  --border-navy: rgba(255, 255, 255, 0.12);
+  --border: #2D3B50;
+  --border-strong: #3F526D;
+  --border-inner: rgba(255, 255, 255, 0.04);
+  --border-navy: rgba(255, 255, 255, 0.10);
 
-  --present: #4CD49E;
-  --present-bg: rgba(24, 148, 102, 0.18);
-  --present-border: rgba(76, 212, 158, 0.34);
+  --present: #5BC496;
+  --present-bg: rgba(31, 110, 78, 0.20);
+  --present-border: rgba(91, 196, 150, 0.32);
 
-  --absent: #F48686;
-  --absent-bg: rgba(196, 58, 58, 0.2);
-  --absent-border: rgba(244, 134, 134, 0.36);
+  --absent: #E88282;
+  --absent-bg: rgba(173, 56, 56, 0.20);
+  --absent-border: rgba(232, 130, 130, 0.32);
 
-  --late: #F2BE63;
-  --late-bg: rgba(194, 130, 26, 0.2);
-  --late-border: rgba(242, 190, 99, 0.36);
+  --late: #E4B465;
+  --late-bg: rgba(154, 95, 22, 0.22);
+  --late-border: rgba(228, 180, 101, 0.32);
 
-  --excused: #87B8F7;
-  --excused-bg: rgba(54, 118, 204, 0.22);
-  --excused-border: rgba(135, 184, 247, 0.35);
+  --excused: #8BB7EC;
+  --excused-bg: rgba(39, 83, 140, 0.22);
+  --excused-border: rgba(139, 183, 236, 0.32);
 
-  --shadow-xs: 0 2px 6px rgba(2, 6, 15, 0.28), inset 0 1px 0 var(--border-inner);
-  --shadow-sm: 0 10px 26px rgba(2, 6, 15, 0.38), inset 0 1px 0 var(--border-inner);
-  --shadow-md: 0 20px 48px rgba(2, 6, 15, 0.56);
-  --shadow-navy: 0 22px 48px rgba(2, 6, 15, 0.62);
+  --shadow-xs: 0 1px 3px rgba(6, 10, 18, 0.24);
+  --shadow-sm: 0 4px 14px rgba(6, 10, 18, 0.28);
+  --shadow-md: 0 12px 32px rgba(6, 10, 18, 0.42);
+  --shadow-navy: 0 10px 26px rgba(6, 10, 18, 0.42);
 }
 
 *, *::before, *::after {
@@ -149,15 +146,13 @@ html, body {
   margin: 0;
   padding: 0;
   background-color: var(--canvas);
-  background-image: var(--canvas-glow);
-  background-attachment: fixed;
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 15.5px;
-  line-height: 1.54;
+  font-size: 15px;
+  line-height: 1.56;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color 220ms ease, color 220ms ease;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 ::selection {
@@ -173,7 +168,7 @@ input, button, select, textarea {
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--navy-600);
+  outline: 2px solid var(--navy-600);
   outline-offset: 2px;
 }
 
