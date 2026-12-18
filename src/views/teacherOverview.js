@@ -69,7 +69,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
         <span class="ledger-note">${
           markedToday > 0
             ? `${presentCount} geldi · ${lateCount} geç · ${absentCount} gelmedi`
-            : 'Tahta QR ile 15 sn’de alın'
+            : 'Tahta QR ile 25 sn’de alın'
         }</span>
       </div>
       <div class="ledger-cell">
@@ -183,7 +183,7 @@ export function renderTeacherOverview({ searchQuery = '' }) {
           </div>
           <div class="panel-body" style="display:flex;flex-direction:column;gap:9px;">
             <button class="btn btn-primary" style="justify-content:flex-start;" data-quick-start-qr>
-              ${icons.qr(16)} Tahtaya Yansıt (15 sn QR Yoklama)
+              ${icons.qr(16)} Tahtaya Yansıt (25 sn QR Yoklama)
             </button>
             <button class="btn btn-secondary" style="justify-content:flex-start;" data-quick-new-announcement>
               ${icons.megaphone(16)} Yeni Duyuru Yayınla

@@ -303,7 +303,7 @@ function renderLiveCheckinCard({ session, alreadyCheckedIn, checkinMsg, checkinC
             <span class="group-tag">${escapeHTML(grp?.name || session.classId)}</span>
           </div>
           <h3 style="margin:0;font-size:1.05rem;font-weight:700;color:var(--ink-primary);">
-            ${alreadyCheckedIn ? 'Yoklaman Onaylandı' : 'Tahtadaki 15 Saniyelik Kodu Gir veya QR Okut'}
+            ${alreadyCheckedIn ? 'Yoklaman Onaylandı' : 'Tahtadaki 25 Saniyelik Kodu Gir veya QR Okut'}
           </h3>
         </div>
         ${

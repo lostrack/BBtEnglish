@@ -1,7 +1,7 @@
 import { store, formatDateTR, formatShortDateTR, getInitials, escapeHTML } from '../store.js';
 import { icons } from '../icons.js';
 import { renderQrSvg } from '../security/qrSvg.js';
-import { buildAttendanceQrUrl } from '../security/attendanceCrypto.js';
+import { WINDOW_SECONDS, buildAttendanceQrUrl } from '../security/attendanceCrypto.js';
 
 const STATUS_META = {
   present: { label: 'Geldi', short: 'G' },
@@ -67,7 +67,7 @@ export function renderAttendanceView({ searchQuery = '', attMode = 'daily', live
         ${
           !activeSession
             ? `<button class="btn btn-primary btn-sm" data-start-live-att="rolling15">
-                ${icons.qr(15)} Tahtaya Yansıt (15 sn QR)
+                ${icons.qr(15)} Tahtaya Yansıt (25 sn QR)
               </button>`
             : `<button class="btn btn-secondary btn-sm" data-close-live-att="keep">
                 ${icons.x(15)} Canlı QR’ı Kapat
@@ -98,13 +98,13 @@ function renderLiveQrBoard(session, liveQr) {
   const grp = store.getClassById(session.classId);
   const totalInGroup = store.getClassStudents(session.classId).length;
   const code6 = liveQr?.code6 || '000000';
-  const secLeft = liveQr?.secondsLeft ?? 15;
+  const secLeft = liveQr?.secondsLeft ?? WINDOW_SECONDS;
   const formattedCode = `${code6.slice(0, 3)} ${code6.slice(3)}`;
   const qrUrl = buildAttendanceQrUrl(session.id, code6);
   const qrSvg = renderQrSvg(qrUrl, { sizePx: 210, fg: '#091529', bg: '#FFFFFF' });
   const r = 24;
   const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - secLeft / 15);
+  const offset = circ * (1 - secLeft / WINDOW_SECONDS);
 
   return `
     <section class="live-qr-board" aria-label="Tahta canlı QR yoklama ekranı">
@@ -113,7 +113,7 @@ function renderLiveQrBoard(session, liveQr) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <span class="stage-group-tag">${escapeHTML(grp?.name || session.classId)} · Canlı Yoklama</span>
           <span class="live-pulse-badge"><span class="live-dot"></span> ${
-            session.mode === 'quick15' ? '15 sn Hızlı Kapanış' : '15 sn Dönen Güvenli Kod'
+            session.mode === 'quick15' ? '25 sn Hızlı Kapanış' : '25 sn Dönen Güvenli Kod'
           }</span>
         </div>
 
@@ -121,7 +121,7 @@ function renderLiveQrBoard(session, liveQr) {
           Kamerayla QR’ı Okut veya 6 Haneli Kodu Gir
         </h2>
         <p style="margin:5px 0 18px;font-size:var(--text-xs);color:#B7CCE6;max-width:48ch;">
-          Kod her 15 saniyede bir yenilenir ve her cihaz aynı derste yalnızca 1 öğrenci için kullanılabilir.
+          QR her açıldığında sıfırdan 25 saniye sayar, her 25 saniyede bir yenilenir ve her cihaz aynı derste yalnızca 1 öğrenci için kullanılabilir.
         </p>
 
         <div class="live-qr-code-strip">
@@ -151,8 +151,8 @@ function renderLiveQrBoard(session, liveQr) {
           </button>
           ${
             session.mode === 'rolling15'
-              ? `<button type="button" class="btn-stage-again" data-start-live-att="quick15" title="15 saniye sonra otomatik kapanır">
-                  15 sn Tek Atım Başlat
+              ? `<button type="button" class="btn-stage-again" data-start-live-att="quick15" title="25 saniye sonra otomatik kapanır">
+                  25 sn Tek Atım Başlat
                 </button>`
               : ''
           }
