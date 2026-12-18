@@ -47,23 +47,14 @@ export const icons = {
   qr: (s) => svg(`<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 18h3v3h-3z"/><path d="M14 20h2"/><path d="M20 14v2"/>`, s),
   camera: (s) => svg(`<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>`, s),
   pin: (s) => svg(`<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>`, s),
-  crest: (size = 38) => `
+  help: (s) => svg(`<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>`, s),
+  smartphone: (s) => svg(`<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 18h.01"/>`, s),
+  shareIos: (s) => svg(`<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>`, s),
+  bookmark: (s) => svg(`<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>`, s),
+  crest: (size = 36) => `
 <svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-  <rect x="1" y="1" width="38" height="38" rx="13" fill="url(#bbtGrad)" stroke="rgba(243,209,133,0.58)" stroke-width="1.5"/>
-  <path d="M7 29C12 21 20 14 33 10" stroke="rgba(243,209,133,0.22)" stroke-width="1.4" stroke-linecap="round"/>
-  <circle cx="30" cy="10" r="2.2" fill="#F3D185"/>
-  <text x="19" y="26.5" text-anchor="middle" fill="#FFFFFF" font-family="Poppins, sans-serif" font-weight="700" font-size="18.5" letter-spacing="-0.03em">B</text>
-  <defs>
-    <linearGradient id="bbtGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1E4378"/>
-      <stop offset="1" stop-color="#0D1E3B"/>
-    </linearGradient>
-  </defs>
+  <rect x="1" y="1" width="38" height="38" rx="12" fill="#1F375C" stroke="rgba(223,183,111,0.48)" stroke-width="1.5"/>
+  <text x="20" y="26.2" text-anchor="middle" fill="#F6F5F1" font-family="Poppins, sans-serif" font-weight="700" font-size="18" letter-spacing="-0.03em">B</text>
 </svg>`.trim(),
-  motifRings: () => `
-<svg class="motif-rings" viewBox="0 0 320 220" fill="none" aria-hidden="true">
-  <circle cx="270" cy="30" r="145" stroke="currentColor" stroke-width="1.2"/>
-  <circle cx="270" cy="30" r="102" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 7"/>
-  <circle cx="270" cy="30" r="58" stroke="currentColor" stroke-width="1.2"/>
-</svg>`.trim(),
+  motifRings: () => '',
 };

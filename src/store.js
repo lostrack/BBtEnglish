@@ -184,6 +184,17 @@ class Store {
       };
     });
 
+    // Build student oxfordMastery map
+    const oxfordMap = {};
+    (snap.oxfordMastery || []).forEach((om) => {
+      if (!oxfordMap[om.student_id]) oxfordMap[om.student_id] = {};
+      oxfordMap[om.student_id][om.word] = {
+        status: om.status,
+        attempts: om.attempts,
+        lastPracticed: om.last_practiced,
+      };
+    });
+
     // Build student studiedMissions map
     const studiedMap = {};
     (snap.missionStatus || []).forEach((ms) => {
@@ -205,6 +216,7 @@ class Store {
       streak: s.streak || 0,
       lastActive: s.last_active || null,
       verbMastery: verbMap[s.id] || {},
+      oxfordMastery: oxfordMap[s.id] || {},
       studiedMissions: studiedMap[s.id] || {},
     }));
 
@@ -305,6 +317,10 @@ class Store {
   getStudentByCode(code) {
     const clean = String(code || '').trim();
     return this.state.students.find((s) => s.code === clean);
+  }
+
+  getActiveStudent() {
+    return this.getStudentById(this.state.activeStudentId);
   }
 
   getActiveStudentCode() {
@@ -956,6 +972,40 @@ class Store {
     }).catch(() => {});
   }
 
+  getStudentOxfordStats(studentId) {
+    const st = this.getStudentById(studentId);
+    const map = st?.oxfordMastery || {};
+    let mastered = 0;
+    let review = 0;
+    Object.values(map).forEach((entry) => {
+      if (entry?.status === 'mastered') mastered++;
+      else if (entry?.status === 'review') review++;
+    });
+    return { mastered, review, totalTracked: mastered + review, map };
+  }
+
+  recordOxfordWord(studentId, word, status) {
+    const student = this.getStudentById(studentId);
+    const cleanWord = String(word || '').trim().toLowerCase();
+    if (!student || !cleanWord) return;
+    if (!student.oxfordMastery) student.oxfordMastery = {};
+    const prev = student.oxfordMastery[cleanWord] || { status: 'new', attempts: 0 };
+    const nextStatus = status === 'mastered' ? 'mastered' : 'review';
+    student.oxfordMastery[cleanWord] = {
+      status: nextStatus,
+      attempts: (prev.attempts || 0) + 1,
+      lastPracticed: getDateOffset(0),
+    };
+    student.lastActive = getDateOffset(0);
+    if (student.streak === 0) student.streak = 1;
+    this.notify();
+    callRpc('student_record_oxford_word', {
+      p_code: student.code,
+      p_word: cleanWord,
+      p_status: nextStatus,
+    }).catch(() => {});
+  }
+
   toggleMissionStudied(studentId, missionId) {
     const student = this.getStudentById(studentId);
     if (!student) return false;
@@ -1016,6 +1066,7 @@ class Store {
       streak: 0,
       lastActive: null,
       verbMastery: {},
+      oxfordMastery: {},
       studiedMissions: {},
     };
     this.state.students.push(student);

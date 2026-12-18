@@ -43,6 +43,7 @@ export async function fetchFullSnapshot({ includeTeacherSecret = false, teacherP
     missions,
     missionStatus,
     verbMastery,
+    oxfordMastery,
     announcements,
     studentNotes,
     liveSessionPayload,
@@ -56,6 +57,7 @@ export async function fetchFullSnapshot({ includeTeacherSecret = false, teacherP
     selectTable('missions', 'select=*&order=due_date.asc'),
     selectTable('student_mission_status', 'select=*'),
     selectTable('student_verb_mastery', 'select=*'),
+    selectTable('student_oxford_mastery', 'select=*').catch(() => []),
     selectTable('announcements', 'select=*&order=pinned.desc,created_at.desc'),
     selectTable('student_notes', 'select=*&order=pinned.desc,updated_at.desc'),
     callRpc('get_active_attendance_session', {}),
@@ -73,6 +75,7 @@ export async function fetchFullSnapshot({ includeTeacherSecret = false, teacherP
     missions,
     missionStatus,
     verbMastery,
+    oxfordMastery,
     announcements,
     studentNotes,
     liveSessionPayload,
@@ -109,6 +112,7 @@ export async function startRealtimeSubscription(onDatabaseChange) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'groups' }, trigger)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'student_groups' }, trigger)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'student_verb_mastery' }, trigger)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'student_oxford_mastery' }, trigger)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'student_notes' }, trigger)
       .subscribe();
 

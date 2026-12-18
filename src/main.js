@@ -1,7 +1,13 @@
 import { store, formatDateTR, escapeHTML, getInitials } from './store.js';
 import { icons } from './icons.js';
 import { VERBS_BY_ID } from './data/verbs.js';
-import { speakBritishWord, speakBritishVerbTriplet, stopAudio } from './audio.js';
+import {
+  speakBritishWord,
+  speakBritishSentence,
+  speakBritishVerbTriplet,
+  setAudioRate,
+  stopAudio,
+} from './audio.js';
 import {
   computeRollingCode,
   getTimeStep,
@@ -13,7 +19,6 @@ import { renderQrSvg } from './security/qrSvg.js';
 
 import { renderTeacherOverview } from './views/teacherOverview.js';
 import { renderAttendanceView } from './views/attendanceView.js';
-import { renderAnnouncementsView } from './views/announcementsView.js';
 import { renderPlusMinusView } from './views/plusMinusView.js';
 import { renderMissionsView } from './views/missionsView.js';
 import { renderStudentsView } from './views/studentsView.js';
@@ -21,11 +26,18 @@ import { renderStudentNotesView } from './views/studentNotesView.js';
 import { renderDelegateLateView } from './views/delegateLateView.js';
 import {
   renderStudentHomeView,
-  renderStudentMissionsView,
   renderStudentProfileView,
   renderStudentVerbsStudio,
   buildVerbDeckIds,
 } from './views/studentPortal.js';
+import {
+  renderOxfordStudio,
+  loadOxford3000,
+  getCachedOxfordList,
+  filterOxfordWords,
+} from './views/oxfordView.js';
+import { renderHelpView, detectDefaultMobilePlatform } from './views/helpView.js';
+import { renderAnnouncementBar, renderAnnouncementModals } from './components/announcementBar.js';
 import { renderStudentDrawer } from './components/studentDrawer.js';
 import { renderLoginGate } from './components/loginGate.js';
 
@@ -38,12 +50,12 @@ const initialAttCode = urlParams.get('c') || '';
 
 const ui = {
   theme: localStorage.getItem(THEME_KEY) || 'light',
-  teacherRoute: 'overview', // 'overview' | 'attendance' | 'announcements' | 'plus-minus' | 'missions' | 'students'
-  studentRoute: 'student-home', // 'student-home' | 'student-verbs' | 'student-notes' | 'student-missions' | 'student-plus-minus' | 'student-late' | 'student-profile'
+  teacherRoute: 'overview', // 'overview' | 'attendance' | 'plus-minus' | 'missions' | 'students' | 'help'
+  studentRoute: 'student-home', // 'student-home' | 'student-verbs' | 'student-oxford' | 'student-notes' | 'student-plus-minus' | 'student-late' | 'student-profile' | 'help'
   delegateGroupId: null,
   searchQuery: '',
   attMode: 'daily',
-  annFilter: 'all',
+  openAnnouncementId: null,
   showNewAnnouncement: false,
   noteSearch: '',
   editingNoteId: null,
@@ -61,6 +73,8 @@ const ui = {
   loginError: '',
   loginAllowClose: true,
   popover: null,
+  helpPlatform: detectDefaultMobilePlatform(),
+  deferredInstallPrompt: null,
   liveQr: {
     code6: '000000',
     secondsLeft: 15,
@@ -79,10 +93,24 @@ const ui = {
     drillV2: '',
     drillV3: '',
     drillResult: null,
+    blankInput: '',
+    blankResult: null,
     sessionCorrect: 0,
     sessionTotal: 0,
     listSearch: '',
     stageAnim: '',
+    isAudioPlaying: false,
+  },
+  oxford: {
+    mode: 'flashcard', // 'flashcard' | 'quiz' | 'list'
+    levelFilter: 'all', // 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'review' | 'mastered'
+    index: 0,
+    revealed: false,
+    search: '',
+    listLimit: 45,
+    quizPicked: null,
+    quizCorrect: false,
+    anim: '',
     isAudioPlaying: false,
   },
 };
@@ -99,6 +127,8 @@ function initStudioDeck(studentId, groupFilter = ui.studio.groupFilter, jumpToVe
   ui.studio.drillV2 = '';
   ui.studio.drillV3 = '';
   ui.studio.drillResult = null;
+  ui.studio.blankInput = '';
+  ui.studio.blankResult = null;
   ui.studio.stageAnim = 'enter';
 }
 
@@ -116,6 +146,8 @@ function advanceStudioCard() {
   ui.studio.drillV2 = '';
   ui.studio.drillV3 = '';
   ui.studio.drillResult = null;
+  ui.studio.blankInput = '';
+  ui.studio.blankResult = null;
   ui.studio.stageAnim = 'enter';
 }
 
@@ -313,22 +345,23 @@ function getPageTitle() {
   if (store.state.role === 'student') {
     const smap = {
       'student-home': 'Ana Sayfa',
-      'student-verbs': 'Irregular Verbs Stüdyosu',
+      'student-verbs': 'Irregular Verbs',
+      'student-oxford': 'Oxford 3000',
       'student-notes': 'Notlarım',
-      'student-missions': 'Çalışma Konuları',
       'student-plus-minus': 'Artı / Eksi Defteri',
-      'student-late': 'Geç Gelenleri İşaretle',
+      'student-late': 'Geç Gelenler',
       'student-profile': 'Profilim',
+      help: 'Yardım & Uygulama Kurulumu',
     };
     return smap[ui.studentRoute] || 'Ana Sayfa';
   }
   const map = {
     overview: 'Sınıf Genel Bakış',
-    attendance: 'Yoklama Defteri',
-    announcements: 'Duyuru Paneli',
+    attendance: 'Yoklama & 15sn QR',
     'plus-minus': 'Artı / Eksi Defteri',
-    missions: 'Görevler & Irregular Verbs',
+    missions: 'Görevler & Fiiller',
     students: 'Öğrenciler & Gruplar',
+    help: 'Yardım & Uygulama Kurulumu',
   };
   return map[ui.teacherRoute] || 'BBT English';
 }
@@ -343,12 +376,6 @@ function renderSidebar() {
   const teacherNav = [
     { id: 'overview', label: 'Genel Bakış', icon: icons.overview(17) },
     { id: 'attendance', label: 'Yoklama & 15sn QR', icon: icons.attendance(17) },
-    {
-      id: 'announcements',
-      label: 'Duyurular',
-      icon: icons.megaphone(17),
-      badge: String(store.getAnnouncements().length),
-    },
     { id: 'plus-minus', label: 'Artı / Eksi', icon: icons.plusMinus(17) },
     { id: 'missions', label: 'Görevler & Fiiller', icon: icons.missions(17) },
     {
@@ -357,25 +384,27 @@ function renderSidebar() {
       icon: icons.students(17),
       badge: String(store.getAllStudents().length),
     },
+    { id: 'help', label: 'Yardım & Kurulum', icon: icons.help(17) },
   ];
 
   const studentNav = [
     { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(17) },
     { id: 'student-verbs', label: 'Irregular Verbs', icon: icons.bookOpen(17) },
+    { id: 'student-oxford', label: 'Oxford 3000', icon: icons.bookmark(17) },
     {
       id: 'student-notes',
       label: 'Notlarım',
       icon: icons.note(17),
       badge: String(store.getStudentNotes(activeStudent?.id).length),
     },
-    { id: 'student-missions', label: 'Çalışma Konuları', icon: icons.missions(17) },
     ...(activeStudent?.canManagePlusMinus
       ? [
-          { id: 'student-plus-minus', label: 'Artı / Eksi Defteri', icon: icons.plusMinus(17), badge: 'Yetkili' },
+          { id: 'student-plus-minus', label: 'Artı / Eksi', icon: icons.plusMinus(17), badge: 'Yetkili' },
           { id: 'student-late', label: 'Geç Gelenler', icon: icons.clock(17), badge: 'Yetkili' },
         ]
       : []),
     { id: 'student-profile', label: 'Profilim', icon: icons.user(17) },
+    { id: 'help', label: 'Yardım & Kurulum', icon: icons.help(17) },
   ];
 
   return `
@@ -487,16 +516,16 @@ function renderMobileBottomNav() {
     ? [
         { id: 'overview', label: 'Özet', icon: icons.overview(19) },
         { id: 'attendance', label: 'Yoklama', icon: icons.attendance(19) },
-        { id: 'announcements', label: 'Duyuru', icon: icons.megaphone(19) },
         { id: 'plus-minus', label: 'Artı/Eksi', icon: icons.plusMinus(19) },
         { id: 'missions', label: 'Görevler', icon: icons.missions(19) },
+        { id: 'help', label: 'Yardım', icon: icons.help(19) },
       ]
     : [
         { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(19) },
         { id: 'student-verbs', label: 'Fiiller', icon: icons.bookOpen(19) },
-        { id: 'student-notes', label: 'Notlarım', icon: icons.note(19) },
-        { id: 'student-missions', label: 'Konular', icon: icons.missions(19) },
-        { id: 'student-profile', label: 'Profil', icon: icons.user(19) },
+        { id: 'student-oxford', label: 'Oxford', icon: icons.bookmark(19) },
+        { id: 'student-notes', label: 'Notlar', icon: icons.note(19) },
+        { id: 'help', label: 'Yardım', icon: icons.help(19) },
       ];
 
   return `
@@ -588,16 +617,21 @@ function renderMainView() {
           initStudioDeck(sid, ui.studio.groupFilter);
         }
         return renderStudentVerbsStudio(sid, ui.studio);
+      case 'student-oxford':
+        if (!getCachedOxfordList()) {
+          loadOxford3000().then(() => render());
+        }
+        return renderOxfordStudio(ui);
       case 'student-notes':
         return renderStudentNotesView(sid, {
           noteSearch: ui.noteSearch,
           editingNoteId: ui.editingNoteId,
           showNewNote: ui.showNewNote,
         });
-      case 'student-missions':
-        return renderStudentMissionsView(sid);
       case 'student-profile':
         return renderStudentProfileView(sid);
+      case 'help':
+        return renderHelpView(ui);
       case 'student-plus-minus': {
         const allowedGroups = store.getStudentGroups(sid);
         const validGid = allowedGroups.find((g) => g.id === ui.delegateGroupId)?.id || allowedGroups[0]?.id;
@@ -633,11 +667,6 @@ function renderMainView() {
         attMode: ui.attMode,
         liveQr: ui.liveQr,
       });
-    case 'announcements':
-      return renderAnnouncementsView({
-        showNewAnnouncement: ui.showNewAnnouncement,
-        filterGroup: ui.annFilter,
-      });
     case 'plus-minus':
       return renderPlusMinusView({
         searchQuery: ui.searchQuery,
@@ -654,6 +683,8 @@ function renderMainView() {
         showGroupManager: ui.showGroupManager,
         studentScope: ui.studentScope,
       });
+    case 'help':
+      return renderHelpView(ui);
     case 'overview':
     default:
       return renderTeacherOverview({ searchQuery: ui.searchQuery });
@@ -732,6 +763,9 @@ function renderPortals() {
   if (ui.popover) {
     parts.push(renderPopover());
   }
+  if (ui.openAnnouncementId || ui.showNewAnnouncement) {
+    parts.push(renderAnnouncementModals(ui));
+  }
   if (ui.qrScannerOpen) {
     parts.push(renderQrScannerOverlay());
   }
@@ -753,9 +787,11 @@ function render() {
     ? '[data-global-search]'
     : activeEl?.matches?.('[data-verb-list-search]')
       ? '[data-verb-list-search]'
-      : activeEl?.matches?.('[data-note-search]')
-        ? '[data-note-search]'
-        : null;
+      : activeEl?.matches?.('[data-oxford-search]')
+        ? '[data-oxford-search]'
+        : activeEl?.matches?.('[data-note-search]')
+          ? '[data-note-search]'
+          : null;
   const selStart = focusedAttr ? activeEl.selectionStart : null;
 
   appRoot.innerHTML = `
@@ -763,6 +799,7 @@ function render() {
       ${renderSidebar()}
       <div class="workspace">
         ${renderTopbar()}
+        ${renderAnnouncementBar(ui)}
         <main class="main-content">
           ${renderMainView()}
         </main>
@@ -772,6 +809,7 @@ function render() {
   `;
 
   ui.studio.stageAnim = '';
+  ui.oxford.anim = '';
   renderPortals();
   ensureLiveTicker();
 
@@ -813,9 +851,17 @@ function exportAttendanceCSV() {
 }
 
 // --- Event Delegation ---
+window.addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  ui.deferredInstallPrompt = ev;
+  if (ui.teacherRoute === 'help' || ui.studentRoute === 'help') {
+    render();
+  }
+});
+
 document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-toggle-new-announcement], [data-ann-filter], [data-toggle-ann-pin], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-scroll], [data-open-new-ann], [data-close-ann-modal], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
   );
   if (!target) return;
 
@@ -886,10 +932,31 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (target.hasAttribute('data-quick-new-announcement')) {
-    ui.teacherRoute = 'announcements';
+  if (target.hasAttribute('data-quick-new-announcement') || target.hasAttribute('data-open-new-ann')) {
+    ui.openAnnouncementId = null;
     ui.showNewAnnouncement = true;
-    render();
+    renderPortals();
+    portalRoot.querySelector('#ann-title')?.focus();
+    return;
+  }
+
+  if (target.hasAttribute('data-open-announcement')) {
+    ui.showNewAnnouncement = false;
+    ui.openAnnouncementId = target.getAttribute('data-open-announcement');
+    renderPortals();
+    return;
+  }
+
+  if (target.hasAttribute('data-close-ann-modal')) {
+    ui.openAnnouncementId = null;
+    ui.showNewAnnouncement = false;
+    renderPortals();
+    return;
+  }
+
+  if (target.hasAttribute('data-ann-scroll')) {
+    const track = document.getElementById('ann-strip-track');
+    if (track) track.scrollBy({ left: Number(target.getAttribute('data-ann-scroll')) || 220, behavior: 'smooth' });
     return;
   }
 
@@ -900,25 +967,16 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (target.hasAttribute('data-toggle-new-announcement')) {
-    ui.showNewAnnouncement = !ui.showNewAnnouncement;
-    render();
-    return;
-  }
-
-  if (target.hasAttribute('data-ann-filter')) {
-    ui.annFilter = target.getAttribute('data-ann-filter');
-    render();
-    return;
-  }
-
-  if (target.hasAttribute('data-toggle-ann-pin')) {
-    store.toggleAnnouncementPin(target.getAttribute('data-toggle-ann-pin'));
+  if (target.hasAttribute('data-toggle-pin-ann')) {
+    store.toggleAnnouncementPin(target.getAttribute('data-toggle-pin-ann'));
+    renderPortals();
     return;
   }
 
   if (target.hasAttribute('data-delete-ann')) {
     store.deleteAnnouncement(target.getAttribute('data-delete-ann'));
+    ui.openAnnouncementId = null;
+    renderPortals();
     showToast('Duyuru silindi.');
     return;
   }
@@ -1216,9 +1274,12 @@ document.addEventListener('click', async (e) => {
     ui.studio.drillV2 = '';
     ui.studio.drillV3 = '';
     ui.studio.drillResult = null;
+    ui.studio.blankInput = '';
+    ui.studio.blankResult = null;
     ui.studio.stageAnim = 'enter';
     render();
     if (ui.studio.mode === 'drill') document.getElementById('drill-v2')?.focus();
+    if (ui.studio.mode === 'blank') document.getElementById('blank-ans')?.focus();
     return;
   }
 
@@ -1286,6 +1347,162 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (target.hasAttribute('data-speak-sentence')) {
+    speakBritishSentence(target.getAttribute('data-speak-sentence'));
+    return;
+  }
+
+  if (target.hasAttribute('data-set-audio-rate')) {
+    const rate = setAudioRate(target.getAttribute('data-set-audio-rate'));
+    showToast(rate === 'slow' ? 'Telaffuz hızı: Yavaş (0.8x)' : 'Telaffuz hızı: Normal (1.0x)');
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-verb-save-note')) {
+    const vid = target.getAttribute('data-verb-save-note');
+    const v = VERBS_BY_ID[vid];
+    if (v) {
+      store.addStudentNote(store.state.activeStudentId, {
+        title: `Fiil: ${v.v1} — ${v.v2} — ${v.v3}`,
+        body: `Anlam: ${v.tr}\nV1: ${v.examples?.v1 || ''}\nV2: ${v.examples?.v2 || v.example}\nV3: ${v.examples?.v3 || ''}`,
+        pinned: false,
+      });
+      showToast(`"${v.v1}" fiili Notlarım’a kaydedildi.`);
+    }
+    return;
+  }
+
+  // --- Oxford 3000 Studio ---
+  if (target.hasAttribute('data-oxford-mode')) {
+    stopAudio();
+    ui.oxford.mode = target.getAttribute('data-oxford-mode');
+    ui.oxford.revealed = false;
+    ui.oxford.quizPicked = null;
+    ui.oxford.anim = 'enter';
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-level')) {
+    stopAudio();
+    ui.oxford.levelFilter = target.getAttribute('data-oxford-level');
+    ui.oxford.index = 0;
+    ui.oxford.revealed = false;
+    ui.oxford.quizPicked = null;
+    ui.oxford.listLimit = 45;
+    ui.oxford.anim = 'enter';
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-reveal')) {
+    ui.oxford.revealed = true;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-mark')) {
+    const status = target.getAttribute('data-oxford-mark');
+    const word = target.getAttribute('data-word');
+    const all = getCachedOxfordList() || [];
+    const deck = filterOxfordWords(all, store.state.activeStudentId, ui.oxford.levelFilter, '');
+    ui.oxford.index = deck.length > 1 ? (ui.oxford.index + 1) % deck.length : 0;
+    ui.oxford.revealed = false;
+    ui.oxford.quizPicked = null;
+    ui.oxford.anim = 'enter';
+    store.recordOxfordWord(store.state.activeStudentId, word, status);
+    showToast(status === 'mastered' ? `"${word}" öğrenildi olarak kaydedildi.` : `"${word}" tekrar listesine eklendi.`);
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-next')) {
+    stopAudio();
+    const all = getCachedOxfordList() || [];
+    const deck = filterOxfordWords(all, store.state.activeStudentId, ui.oxford.levelFilter, '');
+    ui.oxford.index = deck.length > 0 ? (ui.oxford.index + 1) % deck.length : 0;
+    ui.oxford.revealed = false;
+    ui.oxford.quizPicked = null;
+    ui.oxford.anim = 'enter';
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-speak-word')) {
+    const w = target.getAttribute('data-oxford-speak-word');
+    speakBritishWord(w, {
+      onStateChange: (playing) => {
+        ui.oxford.isAudioPlaying = playing;
+        const btn = document.querySelector(`[data-oxford-speak-word="${CSS.escape(w)}"]`);
+        if (btn && btn.classList.contains('audio-btn')) {
+          btn.classList.toggle('is-playing', playing);
+        }
+      },
+    });
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-quiz-pick')) {
+    const idx = Number(target.getAttribute('data-oxford-quiz-pick'));
+    const ok = target.getAttribute('data-is-correct') === '1';
+    const word = target.getAttribute('data-word');
+    ui.oxford.quizPicked = idx;
+    ui.oxford.quizCorrect = ok;
+    ui.oxford.anim = ok ? 'ok' : 'wrong';
+    store.recordOxfordWord(store.state.activeStudentId, word, ok ? 'mastered' : 'review');
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-save-note')) {
+    const w = target.getAttribute('data-oxford-save-note');
+    const all = getCachedOxfordList() || [];
+    const found = all.find((x) => x.w.toLowerCase() === w.toLowerCase());
+    if (found) {
+      store.addStudentNote(store.state.activeStudentId, {
+        title: `Oxford (${found.l}): ${found.w}`,
+        body: `${found.t ? `Türkçe: ${found.t}\n` : ''}${found.d ? `Tanım: ${found.d}\n` : ''}${found.e ? `Örnek: ${found.e}` : ''}`.trim(),
+        pinned: false,
+      });
+      showToast(`"${found.w}" kelimesi Notlarım’a kaydedildi.`);
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-jump')) {
+    const w = target.getAttribute('data-oxford-jump');
+    const all = getCachedOxfordList() || [];
+    ui.oxford.mode = 'flashcard';
+    ui.oxford.levelFilter = 'all';
+    const idx = all.findIndex((x) => x.w.toLowerCase() === w.toLowerCase());
+    ui.oxford.index = idx >= 0 ? idx : 0;
+    ui.oxford.revealed = true;
+    ui.oxford.anim = 'enter';
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-oxford-more')) {
+    ui.oxford.listLimit = (ui.oxford.listLimit || 45) + 60;
+    render();
+    return;
+  }
+
+  // --- Help & Mobile PWA Install ---
+  if (target.hasAttribute('data-help-platform')) {
+    ui.helpPlatform = target.getAttribute('data-help-platform');
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-trigger-pwa-install') && ui.deferredInstallPrompt) {
+    const promptEv = ui.deferredInstallPrompt;
+    ui.deferredInstallPrompt = null;
+    await promptEv.prompt();
+    await promptEv.userChoice.catch(() => {});
+    render();
+    return;
+  }
+
   if (target.hasAttribute('data-toggle-studied')) {
     const mid = target.getAttribute('data-toggle-studied');
     const nowReady = store.toggleMissionStudied(store.state.activeStudentId, mid);
@@ -1305,6 +1522,12 @@ document.addEventListener('input', (e) => {
     render();
     return;
   }
+  if (e.target.matches('[data-oxford-search]')) {
+    ui.oxford.search = e.target.value;
+    ui.oxford.listLimit = 45;
+    render();
+    return;
+  }
   if (e.target.matches('[data-note-search]')) {
     ui.noteSearch = e.target.value;
     render();
@@ -1312,6 +1535,7 @@ document.addEventListener('input', (e) => {
   }
   if (e.target.matches('#drill-v2')) ui.studio.drillV2 = e.target.value;
   if (e.target.matches('#drill-v3')) ui.studio.drillV3 = e.target.value;
+  if (e.target.matches('#blank-ans')) ui.studio.blankInput = e.target.value;
 });
 
 document.addEventListener('change', (e) => {
@@ -1343,7 +1567,7 @@ document.addEventListener('submit', async (e) => {
     return;
   }
 
-  if (e.target.matches('[data-new-announcement-form]')) {
+  if (e.target.matches('#new-announcement-form') || e.target.matches('[data-new-announcement-form]')) {
     e.preventDefault();
     const fd = new FormData(e.target);
     store.addAnnouncement({
@@ -1353,7 +1577,8 @@ document.addEventListener('submit', async (e) => {
       pinned: Boolean(fd.get('pinned')),
     });
     ui.showNewAnnouncement = false;
-    showToast('Duyuru yayınlandı.');
+    renderPortals();
+    showToast('Duyuru üst şeritte yayınlandı.');
     return;
   }
 
@@ -1541,6 +1766,40 @@ document.addEventListener('submit', async (e) => {
       allOk,
       allOk ? 'mastered' : 'review'
     );
+    return;
+  }
+
+  if (e.target.matches('[data-studio-blank-form]')) {
+    e.preventDefault();
+    if (ui.studio.blankResult) {
+      advanceStudioCard();
+      render();
+      document.getElementById('blank-ans')?.focus();
+      return;
+    }
+
+    const verbId = e.target.getAttribute('data-verb-id');
+    const verb = VERBS_BY_ID[verbId];
+    if (!verb) return;
+
+    const ans = String(new FormData(e.target).get('blankAns') || '').trim().toLowerCase();
+    ui.studio.blankInput = ans;
+    const expected = (verb.blank?.answer || verb.v2).toLowerCase();
+    const accepted = expected.split('/').map((s) => s.trim());
+    const ok = accepted.includes(ans) || ans === expected;
+
+    ui.studio.currentVerbId = verb.id;
+    ui.studio.blankResult = { ok };
+    ui.studio.stageAnim = ok ? 'ok' : 'wrong';
+    ui.studio.sessionTotal++;
+    if (ok) ui.studio.sessionCorrect++;
+
+    store.recordVerbAttempt(
+      store.state.activeStudentId,
+      verb.id,
+      ok,
+      ok ? 'mastered' : 'review'
+    );
   }
 });
 
@@ -1548,6 +1807,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (ui.qrScannerOpen) {
       stopQrScanner();
+    } else if (ui.openAnnouncementId || ui.showNewAnnouncement) {
+      ui.openAnnouncementId = null;
+      ui.showNewAnnouncement = false;
+      renderPortals();
     } else if (ui.popover) {
       ui.popover = null;
       renderPortals();
