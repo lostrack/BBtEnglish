@@ -401,8 +401,65 @@ export function createSeedState() {
     },
   ];
 
+  const announcements = [
+    {
+      id: 'ann-1',
+      classId: 'all',
+      title: 'Pazar Grubu Konuşma Kulübü Başlıyor',
+      body: 'Bu Pazar saat 11:00’de “Remote Work vs Campus Life” başlığıyla serbest konuşma pratiği yapıyoruz. Tüm gruplardan müsait öğrencilerimiz katılabilir.',
+      pinned: true,
+      date: d0,
+      author: teacher,
+    },
+    {
+      id: 'ann-2',
+      classId: 'uni-a',
+      title: 'Perşembe Dersi · Irregular Verbs Telaffuz Tekrarı',
+      body: 'Dersin ilk 15 dakikasında A-B-B ve A-B-C fiillerini İngiliz aksanıyla sesli tekrar edeceğiz. Çalışma panelindeki UK telaffuz düğmesiyle önceden dinleyebilirsiniz.',
+      pinned: false,
+      date: d1,
+      author: teacher,
+    },
+    {
+      id: 'ann-3',
+      classId: 'uni-b',
+      title: 'Haftalık Phrasal Verbs Notu',
+      body: 'Geçen derste işlediğimiz 15 kalıbı kendi Notlarım alanınıza örnek cümleleriyle kaydetmenizi öneririm.',
+      pinned: false,
+      date: d1,
+      author: teacher,
+    },
+  ];
+
+  const studentNotes = [
+    {
+      id: 'note-1',
+      studentId: 'st-2',
+      title: 'Karıştırdığım Fiiller',
+      body: 'bring -> brought -> brought (getirmek)\nbuy -> bought -> bought (satın almak)\nteach -> taught -> taught (öğretmek)\nNot: "read" geçmiş zamanda /red/ diye okunuyor!',
+      pinned: true,
+      updatedAt: d0,
+    },
+    {
+      id: 'note-2',
+      studentId: 'st-2',
+      title: 'Konuşma Kalıpları (Perşembe Dersi)',
+      body: '• To be honest, I would rather...\n• From my point of view...\n• That makes a lot of sense.',
+      pinned: false,
+      updatedAt: d1,
+    },
+    {
+      id: 'note-3',
+      studentId: 'st-1',
+      title: 'Speaking Sunumu Notları',
+      body: 'Giriş cümlesinde Past Simple yerine Present Perfect kullan: "Have you ever noticed how..."',
+      pinned: true,
+      updatedAt: d0,
+    },
+  ];
+
   return {
-    version: 3,
+    version: 4,
     teacherName: teacher,
     teacherPin: '0000',
     schoolLabel: 'BBT English',
@@ -415,5 +472,8 @@ export function createSeedState() {
     attendance,
     plusMinus,
     missions,
+    announcements,
+    studentNotes,
+    liveSession: null,
   };
 }
