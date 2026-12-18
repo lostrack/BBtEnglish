@@ -8,40 +8,68 @@ export function renderAnnouncementBar(ui) {
     ? store.getAnnouncements('all')
     : store.getStudentAnnouncements(student?.id);
 
-  const pillsHtml =
+  if (list.length === 0 && !isTeacher) {
+    return '';
+  }
+
+  const activeIdx = Math.max(0, Math.min(ui.annSlideIndex || 0, Math.max(0, list.length - 1)));
+
+  const slidesHtml =
     list.length === 0
-      ? `<span class="ann-pill-meta" style="padding:4px 8px;">Şu an aktif duyuru yok.</span>`
+      ? `
+        <div class="ann-slide" style="cursor:default;">
+          <div class="ann-slide-icon">${icons.megaphone(16)}</div>
+          <div class="ann-slide-body">
+            <div class="ann-slide-title" style="color:var(--ink-secondary);font-weight:500;">Henüz aktif duyuru yok</div>
+          </div>
+        </div>
+      `
       : list
           .map((a) => {
             const grp = a.classId === 'all' ? 'Genel' : store.getClassById(a.classId)?.name || '';
             return `
-              <button type="button" class="ann-pill ${a.pinned ? 'is-pinned' : ''}" data-open-announcement="${a.id}" title="${escapeHTML(a.title)}">
-                ${a.pinned ? `<span style="color:var(--late);display:inline-flex;">${icons.pin(13)}</span>` : ''}
-                <span class="ann-pill-title">${escapeHTML(a.title)}</span>
-                <span class="ann-pill-meta">· ${escapeHTML(grp)}</span>
+              <button type="button" class="ann-slide" data-open-announcement="${a.id}" title="Duyuruyu oku">
+                <div class="ann-slide-icon">${a.pinned ? icons.pin(15) : icons.megaphone(15)}</div>
+                <div class="ann-slide-body">
+                  <div class="ann-slide-title">${escapeHTML(a.title)}</div>
+                  <div class="ann-slide-preview">${escapeHTML(a.body)}</div>
+                </div>
+                <span class="ann-slide-meta">
+                  <span>${escapeHTML(grp)}</span>
+                  <span>·</span>
+                  <span>${escapeHTML(formatDateTR(a.date))}</span>
+                </span>
               </button>
             `;
           })
           .join('');
 
   return `
-    <div class="announcement-strip" role="region" aria-label="Duyurular">
-      <div class="ann-strip-label">
-        ${icons.megaphone(14)}
-        <span>Duyurular</span>
+    <div class="ann-carousel-wrap" role="region" aria-label="Sınıf duyuruları">
+      <div class="ann-carousel-row">
+        <div class="ann-carousel-track" id="ann-carousel-track" data-ann-count="${list.length}">
+          ${slidesHtml}
+        </div>
+        <div class="ann-carousel-actions">
+          ${list.length > 1 ? `
+            <button type="button" class="ann-scroll-btn" data-ann-step="-1" aria-label="Önceki duyuru">${icons.chevronLeft(15)}</button>
+            <button type="button" class="ann-scroll-btn" data-ann-step="1" aria-label="Sonraki duyuru">${icons.chevronRight(15)}</button>
+          ` : ''}
+          ${isTeacher ? `
+            <button type="button" class="btn btn-primary btn-xs" data-open-new-ann="1" title="Yeni duyuru ekle">${icons.plus(14)}</button>
+          ` : ''}
+        </div>
       </div>
-      <div class="ann-strip-track" id="ann-strip-track">
-        ${pillsHtml}
-      </div>
-      <div class="ann-strip-controls">
-        ${list.length > 2 ? `
-          <button type="button" class="ann-scroll-btn" data-ann-scroll="-240" aria-label="Sola kaydır">${icons.chevronLeft(15)}</button>
-          <button type="button" class="ann-scroll-btn" data-ann-scroll="240" aria-label="Sağa kaydır">${icons.chevronRight(15)}</button>
-        ` : ''}
-        ${isTeacher ? `
-          <button type="button" class="btn btn-primary btn-xs" data-open-new-ann="1">${icons.plus(13)} Duyuru</button>
-        ` : ''}
-      </div>
+      ${list.length > 1 ? `
+        <div class="ann-dots" id="ann-carousel-dots">
+          ${list
+            .map(
+              (_, i) =>
+                `<button type="button" class="ann-dot ${i === activeIdx ? 'is-active' : ''}" data-ann-goto="${i}" aria-label="${i + 1}. duyuru"></button>`
+            )
+            .join('')}
+        </div>
+      ` : ''}
     </div>
   `;
 }
@@ -115,7 +143,7 @@ export function renderAnnouncementModals(ui) {
               <textarea id="ann-body" name="body" class="textarea" rows="3" required placeholder="Öğrencilerin göreceği net duyuru metni..."></textarea>
             </div>
             <label style="display:inline-flex;align-items:center;gap:8px;font-size:var(--text-sm);cursor:pointer;margin-bottom:14px;">
-              <input type="checkbox" name="pinned" /> Duyuru şeridinin başına sabitle
+              <input type="checkbox" name="pinned" /> Duyuruyu ilk sıraya sabitle
             </label>
             <div class="modal-actions">
               <button type="button" class="btn btn-secondary" data-close-ann-modal="1">Vazgeç</button>

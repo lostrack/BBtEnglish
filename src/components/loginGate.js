@@ -3,10 +3,10 @@ import { icons } from '../icons.js';
 
 export function renderLoginGate({ loginTab = 'student', errorMsg = '', allowClose = false }) {
   const sampleStudents = [
-    store.getStudentById('st-1'), // Zeynep (Yetkili + A & Pazar)
-    store.getStudentById('st-2'), // Kerem (A & B)
-    store.getStudentById('st-7'), // Selin (Yetkili + B & Pazar)
-    store.getStudentById('st-11'), // Beren (Pazar)
+    store.getStudentById('st-b08'), // Muhammed Said Alğan (Yetkili · B)
+    store.getStudentById('st-a02'), // Ayşe Pınar Karaman (Yetkili · A)
+    store.getStudentById('st-a01'), // Ayşe Kıran (A)
+    store.getStudentById('st-b17'), // Firdevs Nisa Seymen (B)
   ].filter(Boolean);
 
   return `
@@ -83,7 +83,7 @@ export function renderLoginGate({ loginTab = 'student', errorMsg = '', allowClos
                 inputmode="numeric"
                 maxlength="4"
                 class="code-input"
-                placeholder="1014"
+                placeholder="2008"
                 autocomplete="off"
                 required
               />
