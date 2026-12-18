@@ -148,14 +148,14 @@ async function refreshLiveQrState(forceRender = false) {
     return;
   }
 
-  const now = Date.now();
+  const now = store.getServerNowMs();
   const secLeft =
     sess.mode === 'quick15' && sess.closesAt
       ? Math.max(0, Math.ceil((sess.closesAt - now) / 1000))
       : getSecondsRemaining(now);
 
   if (sess.mode === 'quick15' && secLeft <= 0) {
-    store.closeLiveAttendanceSession({ markUncheckedAbsent: false });
+    await store.closeLiveAttendanceSession({ markUncheckedAbsent: false });
     showToast('15 saniyelik hızlı yoklama tamamlandı.');
     return;
   }
@@ -164,7 +164,7 @@ async function refreshLiveQrState(forceRender = false) {
   const stepChanged = step !== ui.liveQr.lastStep;
   ui.liveQr.secondsLeft = Math.max(1, secLeft);
 
-  if (stepChanged || forceRender) {
+  if ((stepChanged || forceRender) && sess.secret) {
     ui.liveQr.lastStep = step;
     ui.liveQr.code6 = await computeRollingCode(sess.secret, step);
   }
@@ -173,10 +173,10 @@ async function refreshLiveQrState(forceRender = false) {
   const codeEl = document.querySelector('[data-live-code-display]');
   const qrEl = document.querySelector('[data-live-qr-frame]');
   const pillSvg = document.querySelector('.countdown-pill svg');
-  if (codeEl && stepChanged) {
+  if (codeEl && (stepChanged || forceRender)) {
     codeEl.textContent = `${ui.liveQr.code6.slice(0, 3)} ${ui.liveQr.code6.slice(3)}`;
   }
-  if (qrEl && stepChanged) {
+  if (qrEl && (stepChanged || forceRender)) {
     qrEl.innerHTML = renderQrSvg(buildAttendanceQrUrl(sess.id, ui.liveQr.code6), {
       sizePx: 210,
       fg: '#091529',
@@ -194,6 +194,8 @@ async function refreshLiveQrState(forceRender = false) {
   }
 }
 
+let liveSessionPoller = null;
+
 function ensureLiveTicker() {
   const sess = store.getActiveLiveSession();
   if (sess && !liveTicker) {
@@ -202,6 +204,14 @@ function ensureLiveTicker() {
   } else if (!sess && liveTicker) {
     clearInterval(liveTicker);
     liveTicker = null;
+  }
+  // Keep lightweight cloud poll every 3s on Student Home / Teacher Attendance so live sessions appear instantly even on strict Wi-Fi
+  if (!liveSessionPoller) {
+    liveSessionPoller = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        store.refreshLiveSessionOnly();
+      }
+    }, 3500);
   }
 }
 
@@ -441,6 +451,18 @@ function renderSidebar() {
       </nav>
 
       <div class="sidebar-footer">
+        <div style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:0.7rem;color:var(--ink-on-navy-muted);margin-bottom:2px;">
+          <span style="width:7px;height:7px;border-radius:50%;background:${
+            store.syncStatus === 'connected' ? '#4CD49E' : store.syncStatus === 'connecting' ? '#F3D185' : '#F48686'
+          };"></span>
+          <span>${
+            store.syncStatus === 'connected'
+              ? 'Canlı Bulut Bağlı'
+              : store.syncStatus === 'connecting'
+                ? 'Bağlanıyor...'
+                : 'Yerel Mod'
+          }</span>
+        </div>
         ${
           isTeacher
             ? `
@@ -827,25 +849,35 @@ document.addEventListener('click', async (e) => {
   if (target.hasAttribute('data-quick-start-qr')) {
     ui.teacherRoute = 'attendance';
     ui.attMode = 'daily';
-    store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'rolling15' });
-    await refreshLiveQrState(true);
-    render();
-    showToast('15 saniyelik canlı QR yoklama başlatıldı!');
+    try {
+      const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'rolling15' });
+      if (res?.code6) ui.liveQr.code6 = res.code6;
+      await refreshLiveQrState(true);
+      render();
+      showToast('15 saniyelik canlı QR yoklama başlatıldı!');
+    } catch (err) {
+      showToast(err.message || 'Canlı yoklama başlatılamadı.');
+    }
     return;
   }
 
   if (target.hasAttribute('data-start-live-att')) {
     const mode = target.getAttribute('data-start-live-att') || 'rolling15';
-    store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode });
-    await refreshLiveQrState(true);
-    render();
-    showToast(mode === 'quick15' ? '15 saniyelik tek atımlık yoklama başladı!' : '15 sn dönen QR yoklama açıldı!');
+    try {
+      const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode });
+      if (res?.code6) ui.liveQr.code6 = res.code6;
+      await refreshLiveQrState(true);
+      render();
+      showToast(mode === 'quick15' ? '15 saniyelik tek atımlık yoklama başladı!' : '15 sn dönen QR yoklama açıldı!');
+    } catch (err) {
+      showToast(err.message || 'Canlı yoklama başlatılamadı.');
+    }
     return;
   }
 
   if (target.hasAttribute('data-close-live-att')) {
     const action = target.getAttribute('data-close-live-att');
-    store.closeLiveAttendanceSession({ markUncheckedAbsent: action === 'mark-absent' });
+    await store.closeLiveAttendanceSession({ markUncheckedAbsent: action === 'mark-absent' });
     showToast(
       action === 'mark-absent'
         ? 'Yoklama kapatıldı; onay vermeyenler Gelmedi işaretlendi.'
@@ -931,12 +963,12 @@ document.addEventListener('click', async (e) => {
   if (target.hasAttribute('data-delegate-mark-late')) {
     const targetSid = target.getAttribute('data-delegate-mark-late');
     const cid = target.getAttribute('data-delegate-class');
-    const res = store.markStudentLateByDelegate(store.state.activeStudentId, cid, targetSid);
-    if (res.ok) {
+    const res = await store.markStudentLateByDelegate(store.state.activeStudentId, cid, targetSid);
+    if (res?.ok) {
       const st = store.getStudentById(targetSid);
       showToast(`${store.getStudentDisplayName(st)} Geç olarak işaretlendi (${res.time}).`);
     } else {
-      showToast(res.error);
+      showToast(res?.error || 'İşlem tamamlanamadı.');
     }
     return;
   }
@@ -1458,15 +1490,15 @@ document.addEventListener('submit', async (e) => {
   if (e.target.matches('[data-teacher-pin-form]')) {
     e.preventDefault();
     const pin = new FormData(e.target).get('pin')?.toString().trim();
-    if (pin !== store.state.teacherPin) {
-      ui.loginError = 'Öğretmen PIN kodu hatalı (varsayılan: 0000).';
+    const res = await store.verifyTeacherLogin(pin);
+    if (!res.ok) {
+      ui.loginError = res.error || 'Öğretmen PIN kodu hatalı (varsayılan: 0000).';
       renderPortals();
       return;
     }
     ui.loginOpen = false;
     ui.loginError = '';
     ui.searchQuery = '';
-    store.setRole('teacher');
     showToast('Öğretmen paneline giriş yapıldı.');
     return;
   }
