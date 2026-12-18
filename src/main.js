@@ -38,6 +38,8 @@ import {
   filterOxfordWords,
 } from './views/oxfordView.js';
 import { renderHelpView, detectDefaultMobilePlatform } from './views/helpView.js';
+import { renderGrammarStudio } from './views/grammarView.js';
+import { GRAMMAR_BY_ID } from './data/grammarTopics.js';
 import { renderAnnouncementBar, renderAnnouncementModals } from './components/announcementBar.js';
 import { renderStudentDrawer } from './components/studentDrawer.js';
 import { renderLoginGate } from './components/loginGate.js';
@@ -116,6 +118,13 @@ const ui = {
     quizCorrect: false,
     anim: '',
     isAudioPlaying: false,
+  },
+  grammar: {
+    topicId: 'intransitive',
+    mode: 'study', // 'study' | 'quiz'
+    quizIndex: 0,
+    quizPicked: null,
+    quizScore: 0,
   },
 };
 
@@ -444,6 +453,7 @@ function getPageTitle() {
       'student-home': 'Ana Sayfa',
       'student-verbs': 'Irregular Verbs',
       'student-oxford': 'Oxford 3000',
+      'student-grammar': 'BBT Konu Kartları',
       'student-notes': 'Notlarım',
       'student-plus-minus': 'Artı / Eksi Defteri',
       'student-late': 'Geç Gelenler',
@@ -488,6 +498,7 @@ function renderSidebar() {
     { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(17) },
     { id: 'student-verbs', label: 'Irregular Verbs', icon: icons.bookOpen(17) },
     { id: 'student-oxford', label: 'Oxford 3000', icon: icons.bookmark(17) },
+    { id: 'student-grammar', label: 'Konu Kartları', icon: icons.layers(17), badge: '3' },
     {
       id: 'student-notes',
       label: 'Notlarım',
@@ -621,7 +632,7 @@ function renderMobileBottomNav() {
         { id: 'student-home', label: 'Ana Sayfa', icon: icons.home(19) },
         { id: 'student-verbs', label: 'Fiiller', icon: icons.bookOpen(19) },
         { id: 'student-oxford', label: 'Oxford', icon: icons.bookmark(19) },
-        { id: 'student-notes', label: 'Notlar', icon: icons.note(19) },
+        { id: 'student-grammar', label: 'Konular', icon: icons.layers(19) },
         { id: 'help', label: 'Yardım', icon: icons.help(19) },
       ];
 
@@ -719,6 +730,8 @@ function renderMainView() {
           loadOxford3000().then(() => render());
         }
         return renderOxfordStudio(ui);
+      case 'student-grammar':
+        return renderGrammarStudio(ui);
       case 'student-notes':
         return renderStudentNotesView(sid, {
           noteSearch: ui.noteSearch,
@@ -960,7 +973,7 @@ window.addEventListener('beforeinstallprompt', (ev) => {
 
 document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-close-ann-backdrop], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-grammar-topic], [data-grammar-mode], [data-grammar-quiz-pick], [data-grammar-quiz-next], [data-grammar-save-note], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
   );
   if (!target) return;
 
@@ -1061,7 +1074,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (target.hasAttribute('data-close-ann-modal')) {
+  if (target.hasAttribute('data-close-ann-modal') || (target.hasAttribute('data-close-ann-backdrop') && e.target === target)) {
     ui.openAnnouncementId = null;
     ui.showNewAnnouncement = false;
     renderPortals();
@@ -1623,6 +1636,67 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  // --- BBT Grammar Studio ---
+  if (target.hasAttribute('data-grammar-topic')) {
+    stopAudio();
+    ui.grammar.topicId = target.getAttribute('data-grammar-topic');
+    ui.grammar.quizIndex = 0;
+    ui.grammar.quizPicked = null;
+    ui.grammar.quizScore = 0;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-grammar-mode')) {
+    stopAudio();
+    ui.grammar.mode = target.getAttribute('data-grammar-mode');
+    ui.grammar.quizIndex = 0;
+    ui.grammar.quizPicked = null;
+    ui.grammar.quizScore = 0;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-grammar-quiz-pick')) {
+    const idx = Number(target.getAttribute('data-grammar-quiz-pick'));
+    const correct = Number(target.getAttribute('data-grammar-correct'));
+    ui.grammar.quizPicked = idx;
+    if (idx === correct) ui.grammar.quizScore = (ui.grammar.quizScore || 0) + 1;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-grammar-quiz-next')) {
+    const topic = GRAMMAR_BY_ID[ui.grammar.topicId];
+    const total = topic?.quiz?.length || 1;
+    if (ui.grammar.quizIndex + 1 < total) {
+      ui.grammar.quizIndex++;
+    } else {
+      ui.grammar.quizIndex = 0;
+      ui.grammar.quizScore = 0;
+    }
+    ui.grammar.quizPicked = null;
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-grammar-save-note')) {
+    const tid = target.getAttribute('data-grammar-save-note');
+    const topic = GRAMMAR_BY_ID[tid];
+    if (topic) {
+      const sampleWords = (topic.categories || [])
+        .flatMap((c) => c.items.slice(0, 6).map((i) => `${i.en} (${i.tr})`))
+        .join(', ');
+      store.addStudentNote(store.state.activeStudentId, {
+        title: `Konu: ${topic.shortTitle}`,
+        body: `${topic.summary}\n\nÖne çıkanlar: ${sampleWords}`,
+        pinned: false,
+      });
+      showToast(`"${topic.shortTitle}" özeti Notlarım’a kaydedildi.`);
+    }
+    return;
+  }
+
   // --- Help & Mobile PWA Install ---
   if (target.hasAttribute('data-help-platform')) {
     ui.helpPlatform = target.getAttribute('data-help-platform');
@@ -1860,6 +1934,7 @@ document.addEventListener('submit', async (e) => {
     ui.loginOpen = false;
     ui.loginError = '';
     ui.searchQuery = '';
+    render();
     showToast('Öğretmen paneline giriş yapıldı.');
     return;
   }
