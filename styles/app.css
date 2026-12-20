@@ -3662,3 +3662,544 @@
     overflow-wrap: break-word;
   }
 }
+
+
+/* ==========================================================================
+   BBT English v7 — Simple 1-Min QR, 3-Minus Alert & Focused Mobile Study UI
+   ========================================================================== */
+
+/* ---------- 3-Minus Balance Notification Banner ---------- */
+.minus-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: var(--absent-bg);
+  border: 1.5px solid var(--absent-border);
+  color: var(--absent);
+  box-shadow: var(--shadow-xs);
+}
+
+.minus-alert-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(181, 59, 59, 0.14);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.minus-alert-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--absent);
+  line-height: 1.3;
+}
+
+.minus-alert-sub {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+/* ---------- Simple & Friendly 1-Minute QR Board (Teacher) ---------- */
+.simple-qr-board {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.simple-qr-card-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.qr-frame-clean {
+  background: #FFFFFF;
+  padding: 12px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-xs);
+}
+
+.qr-frame-clean svg {
+  display: block;
+  width: 210px;
+  height: 210px;
+}
+
+.simple-qr-code-box {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.simple-qr-code-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.simple-qr-code-val {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.simple-qr-timer {
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: var(--brass-soft);
+  color: var(--brass);
+  border: 1px solid var(--late-border);
+}
+
+.simple-qr-timer-sm {
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--brass-soft);
+  color: var(--brass);
+  border: 1px solid var(--late-border);
+}
+
+.qr-timer-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin: 14px 0;
+}
+
+.qr-timer-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, var(--present) 0%, var(--brass) 100%);
+  transition: width 350ms linear;
+}
+
+.simple-qr-feed {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.simple-qr-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.simple-qr-feed-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+/* ---------- Simple Student Check-In Card ---------- */
+.simple-checkin-card {
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1.5px solid var(--present-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.simple-checkin-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.simple-qr-scan-btn {
+  padding: 11px 18px;
+  font-size: 0.88rem;
+}
+
+.simple-code-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 210px;
+}
+
+.simple-code-input {
+  max-width: 160px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+/* ---------- Streamlined Student Home (Compact 2x2 Study Tiles) ---------- */
+.home-greet-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+}
+
+.home-greet-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: -0.015em;
+}
+
+.home-greet-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+
+.home-stat-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 7px 13px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.home-stat-pill.is-neg {
+  background: var(--absent-bg);
+  border-color: var(--absent-border);
+}
+
+.home-stat-pill.is-pos {
+  background: var(--present-bg);
+  border-color: var(--present-border);
+}
+
+.home-stat-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.home-stat-val {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.home-stat-pill.is-neg .home-stat-val { color: var(--absent); }
+.home-stat-pill.is-pos .home-stat-val { color: var(--present); }
+
+.study-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.study-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.study-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--brass);
+  box-shadow: var(--shadow-sm);
+}
+
+.study-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.study-tile-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--ink-primary);
+  display: grid;
+  place-items: center;
+}
+
+[data-theme="dark"] .study-tile-icon {
+  color: var(--brass-light);
+}
+
+.study-tile-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.study-tile-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.study-tile-sub {
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+  line-height: 1.38;
+}
+
+/* ---------- Focused Study Control Bar & Mobile-First Reading ---------- */
+.study-control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.mode-tabs.mode-tabs-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mode-tabs.mode-tabs-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.study-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.study-filter-select {
+  width: auto;
+  min-width: 190px;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.study-focused-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.verb-forms-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.stage-actions-clean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Mobile-First Stacked Study List Cards (Replaces cramped 6-col tables!) */
+.mobile-study-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.study-list-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  transition: border-color var(--dur-fast);
+}
+
+.study-list-card:hover {
+  border-color: var(--brass);
+}
+
+.study-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.study-list-word {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.study-list-tr {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.study-list-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 880px) {
+  .simple-qr-board {
+    grid-template-columns: 1fr;
+    padding: 18px 16px;
+  }
+
+  .study-grid-2x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .study-tile {
+    padding: 13px;
+    border-radius: 18px;
+  }
+
+  .study-tile-title {
+    font-size: 0.88rem;
+  }
+
+  .study-tile-sub {
+    font-size: 0.7rem;
+  }
+
+  .study-control-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .study-filter-row {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .study-filter-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Keep V1 / V2 / V3 side-by-side in 3 neat compact columns on mobile! */
+  .verb-forms-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .verb-forms-strip .verb-form-box {
+    padding: 11px 9px;
+    border-radius: 14px;
+  }
+
+  .verb-forms-strip .verb-form-word {
+    font-size: 0.98rem;
+  }
+
+  .verb-forms-strip .verb-ipa {
+    font-size: 0.68rem;
+  }
+
+  .mobile-study-list {
+    grid-template-columns: 1fr;
+  }
+
+  .simple-checkin-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .simple-qr-scan-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .simple-code-form {
+    width: 100%;
+  }
+
+  .simple-code-input {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+
+/* Clean search input icon spacing across all views (Oxford, Grammar, Verbs, Notes) */
+.search-box input[type="search"],
+.search-box input[type="text"] {
+  padding: 8px 12px 8px 34px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+}
