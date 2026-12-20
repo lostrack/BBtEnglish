@@ -1,7 +1,14 @@
-// 25-Second Session-Anchored Rolling Cryptographic TOTP Code Generator & Verifier (HMAC-SHA256)
-// Anchored to session.openedAt so every time QR opens, it starts fresh at step 0 with a full 25s countdown.
+// 1-Minute (60-Second) Session-Anchored Cryptographic TOTP Code Generator & Verifier (HMAC-SHA256)
+// Anchored to session.openedAt so every time QR opens, it starts fresh at 01:00 with a brand-new code.
 
-export const WINDOW_SECONDS = 25;
+export const WINDOW_SECONDS = 60;
+
+export function formatCountdownMMSS(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
 
 export function generateSessionSecret() {
   const bytes = new Uint8Array(16);
@@ -22,12 +29,11 @@ export function getSecondsRemaining(nowMs = Date.now(), openedAtMs = 0, windowSe
   const msInWindow = windowSec * 1000;
   const baseMs = openedAtMs > 0 ? Math.max(0, nowMs - openedAtMs) : nowMs;
   const elapsed = baseMs % msInWindow;
-  const rem = Math.ceil((msInWindow - elapsed) / 1000);
   if (elapsed === 0) return windowSec;
+  const rem = Math.ceil((msInWindow - elapsed) / 1000);
   return Math.max(1, Math.min(windowSec, rem));
 }
 
-// Fast deterministic fallback hash if Web Crypto subtle is unavailable
 function fallbackHash(str) {
   let h1 = 0xdeadbeef ^ str.length;
   let h2 = 0x41c6ce57 ^ str.length;
@@ -65,34 +71,6 @@ export async function computeRollingCode(secret, step) {
     // Fallback below
   }
   return String(fallbackHash(msg)).padStart(6, '0');
-}
-
-export async function verifyRollingCode(
-  secret,
-  candidateCode,
-  nowMs = Date.now(),
-  openedAtMs = 0,
-  windowSec = WINDOW_SECONDS
-) {
-  const clean = String(candidateCode || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(clean)) return { valid: false, reason: 'Kod 6 haneli rakam olmalıdır.' };
-
-  const currentStep = getTimeStep(nowMs, openedAtMs, windowSec);
-  const currentExpected = await computeRollingCode(secret, currentStep);
-  if (clean === currentExpected) return { valid: true };
-
-  // Allow 3.5-second network/typing grace right after a 25s boundary rollover
-  const baseMs = openedAtMs > 0 ? Math.max(0, nowMs - openedAtMs) : nowMs;
-  const elapsedInWindow = (baseMs % (windowSec * 1000)) / 1000;
-  if (currentStep > 0 && elapsedInWindow <= 3.5) {
-    const prevExpected = await computeRollingCode(secret, currentStep - 1);
-    if (clean === prevExpected) return { valid: true };
-  }
-
-  return {
-    valid: false,
-    reason: 'Kod hatalı veya 25 saniyelik süresi doldu. Tahtadaki güncel kodu girin.',
-  };
 }
 
 export function buildAttendanceQrUrl(sessionId, code6) {
