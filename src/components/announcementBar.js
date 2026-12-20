@@ -18,9 +18,11 @@ export function renderAnnouncementBar(ui) {
     list.length === 0
       ? `
         <div class="ann-slide" style="cursor:default;">
-          <div class="ann-slide-icon">${icons.megaphone(16)}</div>
+          <div class="ann-slide-icon has-photo">
+            <img src="./assets/notify-avatar.jpg" alt="Bildirimler" class="notify-photo-img" />
+          </div>
           <div class="ann-slide-body">
-            <div class="ann-slide-title" style="color:var(--ink-secondary);font-weight:500;">Henüz aktif duyuru yok</div>
+            <div class="ann-slide-title" style="color:var(--ink-secondary);font-weight:500;">Henüz aktif bildirim yok</div>
           </div>
         </div>
       `
@@ -28,8 +30,10 @@ export function renderAnnouncementBar(ui) {
           .map((a) => {
             const grp = a.classId === 'all' ? 'Genel' : store.getClassById(a.classId)?.name || '';
             return `
-              <button type="button" class="ann-slide" data-open-announcement="${a.id}" title="Duyuruyu oku">
-                <div class="ann-slide-icon">${a.pinned ? icons.pin(15) : icons.megaphone(15)}</div>
+              <button type="button" class="ann-slide" data-open-announcement="${a.id}" title="Bildirimi oku">
+                <div class="ann-slide-icon has-photo">
+                  <img src="./assets/notify-avatar.jpg" alt="Bildirim" class="notify-photo-img" />
+                </div>
                 <div class="ann-slide-body">
                   <div class="ann-slide-title">${escapeHTML(a.title)}</div>
                   <div class="ann-slide-preview">${escapeHTML(a.body)}</div>
@@ -93,9 +97,14 @@ export function renderAnnouncementModals(ui) {
             <button type="button" class="icon-btn" data-close-ann-modal="1" aria-label="Kapat">${icons.x(17)}</button>
           </div>
           <div class="modal-body">
-            <h3 style="margin:0 0 10px;font-size:1.12rem;font-weight:700;color:var(--ink-primary);">${escapeHTML(ann.title)}</h3>
+            <div class="ann-modal-hero">
+              <img src="./assets/notify-avatar.jpg" alt="Bildirim" class="ann-modal-avatar" />
+              <div style="min-width:0;flex:1;">
+                <h3 style="margin:0 0 4px;font-size:1.12rem;font-weight:700;color:var(--ink-primary);">${escapeHTML(ann.title)}</h3>
+                <div class="text-xs text-muted">Paylaşan: <strong>${escapeHTML(ann.author || store.state.teacherName)}</strong></div>
+              </div>
+            </div>
             <p style="margin:0;font-size:0.92rem;color:var(--ink-secondary);line-height:1.65;white-space:pre-wrap;">${escapeHTML(ann.body)}</p>
-            <div class="text-xs text-muted" style="margin-top:14px;">Paylaşan: <strong>${escapeHTML(ann.author || store.state.teacherName)}</strong></div>
             ${isTeacher ? `
               <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
                 <button type="button" class="btn btn-secondary btn-sm" data-toggle-pin-ann="${ann.id}">
