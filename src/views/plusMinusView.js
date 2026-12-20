@@ -47,7 +47,9 @@ export function renderPlusMinusView({
       threeMinusRows.length > 0
         ? `
       <div class="minus-alert-banner" role="alert">
-        <div class="minus-alert-icon">${icons.alert(18)}</div>
+        <div class="minus-alert-icon has-photo">
+          <img src="./assets/notify-avatar.jpg" alt="Uyarı" class="notify-photo-img" />
+        </div>
         <div style="min-width:0;flex:1;">
           <div class="minus-alert-title">3+ Eksi Bakiyesi Biriken Öğrenciler (${threeMinusRows.length})</div>
           <div class="minus-alert-sub">

@@ -66,7 +66,9 @@ export function renderTeacherOverview({ searchQuery = '', teacherFilter = 'all' 
       minus3Count > 0
         ? `
       <div class="minus-alert-banner" role="alert">
-        <div class="minus-alert-icon">${icons.alert(18)}</div>
+        <div class="minus-alert-icon has-photo">
+          <img src="./assets/notify-avatar.jpg" alt="Uyarı" class="notify-photo-img" />
+        </div>
         <div style="min-width:0;flex:1;">
           <div class="minus-alert-title">${minus3Count} öğrencide 3+ eksi bakiyesi birikti</div>
           <div class="minus-alert-sub">
