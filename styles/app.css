@@ -4203,3 +4203,217 @@
   color: var(--ink-primary);
   font-size: var(--text-sm);
 }
+
+
+/* ==========================================================================
+   BBT English v8 — Redesigned Clean Editorial Login Page (Zero Demo Clutter)
+   ========================================================================== */
+
+.login-gate-v2 {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  background: var(--canvas);
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.login-top-bar {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.login-brand-mini {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.login-brand-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.15;
+}
+
+.login-brand-sub {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.login-center-stage {
+  width: min(1040px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 420px);
+  gap: 44px;
+  align-items: center;
+  padding: 18px 0 32px;
+}
+
+.login-hero-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login-v2-heading {
+  margin: 0;
+  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+  color: var(--ink-primary);
+  max-width: 16ch;
+}
+
+.login-v2-desc {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--ink-secondary);
+  line-height: 1.65;
+  max-width: 44ch;
+}
+
+.login-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.login-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.login-groups-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 8px;
+}
+
+.login-card-v2 {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 26px;
+  padding: 28px;
+  box-shadow: var(--shadow-md);
+}
+
+.login-card-title {
+  margin: 0;
+  font-size: 1.24rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: -0.015em;
+}
+
+.login-card-sub {
+  margin: 4px 0 0;
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+}
+
+.code-input-v2 {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-align: center;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.code-input-v2:focus {
+  outline: none;
+  border-color: var(--brass);
+  background: var(--surface-elevated);
+}
+
+.login-submit-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 18px;
+  font-size: 0.94rem;
+  justify-content: center;
+}
+
+.login-error-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--absent-bg);
+  border: 1px solid var(--absent-border);
+  color: var(--absent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.login-hint-note {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 880px) {
+  .login-gate-v2 {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .login-center-stage {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 8px 0 24px;
+    margin-top: 4px;
+  }
+
+  .login-v2-heading {
+    font-size: 1.55rem;
+    max-width: none;
+  }
+
+  .login-v2-desc {
+    font-size: 0.86rem;
+  }
+
+  .login-feature-pills {
+    display: none;
+  }
+
+  .login-card-v2 {
+    padding: 22px 18px;
+    border-radius: 22px;
+  }
+}
