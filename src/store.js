@@ -496,6 +496,8 @@ class Store {
       net,
       activeType: net > 0 ? 'plus' : net < 0 ? 'minus' : 'zero',
       activeCount: Math.abs(net),
+      hasThreeMinusAlert: net <= -3,
+      minusAlertCount: net < 0 ? Math.abs(net) : 0,
     };
   }
 

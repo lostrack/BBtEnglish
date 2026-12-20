@@ -10,6 +10,7 @@ import {
 } from './audio.js';
 import {
   WINDOW_SECONDS,
+  formatCountdownMMSS,
   computeRollingCode,
   getTimeStep,
   getSecondsRemaining,
@@ -62,6 +63,7 @@ const ui = {
   showNewAnnouncement: false,
   annSlideIndex: 0,
   lbScope: 'group',
+  homeTab: 'missions',
   noteSearch: '',
   editingNoteId: null,
   showNewNote: false,
@@ -122,6 +124,7 @@ const ui = {
   grammar: {
     topicId: 'intransitive',
     mode: 'study', // 'study' | 'quiz'
+    search: '',
     quizIndex: 0,
     quizPicked: null,
     quizScore: 0,
@@ -180,7 +183,7 @@ function showToast(message) {
   }, 2400);
 }
 
-// --- Live 25-Second Session-Anchored Rolling QR Ticker ---
+// --- Live 1-Minute (60s) Session-Anchored QR Ticker ---
 let liveTicker = null;
 
 function resetLiveQrTicker() {
@@ -205,15 +208,15 @@ async function refreshLiveQrState(forceRender = false) {
 
   const now = store.getServerNowMs();
   const openedAt = Number(sess.openedAt) || now;
-  const secLeft =
-    sess.mode === 'quick15' && sess.closesAt
-      ? Math.max(0, Math.ceil((sess.closesAt - now) / 1000))
-      : getSecondsRemaining(now, openedAt, WINDOW_SECONDS);
+  const isTimed = Boolean(sess.closesAt);
+  const secLeft = isTimed
+    ? Math.max(0, Math.ceil((sess.closesAt - now) / 1000))
+    : getSecondsRemaining(now, openedAt, WINDOW_SECONDS);
 
-  if (sess.mode === 'quick15' && secLeft <= 0) {
+  if (isTimed && secLeft <= 0) {
     resetLiveQrTicker();
     await store.closeLiveAttendanceSession({ markUncheckedAbsent: false });
-    showToast('25 saniyelik hızlı yoklama tamamlandı.');
+    showToast('1 dakikalık yoklama süresi tamamlandı.');
     return;
   }
 
@@ -228,28 +231,27 @@ async function refreshLiveQrState(forceRender = false) {
     ui.liveQr.code6 = await computeRollingCode(sess.secret, step);
   }
 
-  // Smoothly update ONLY the QR board digits, SVG, and countdown without rebuilding the full page!
+  // Smoothly update ONLY QR code digits, SVG, timer text & progress bar without full re-render
   const codeEl = document.querySelector('[data-live-code-display]');
   const qrEl = document.querySelector('[data-live-qr-frame]');
-  const pillSvg = document.querySelector('.countdown-pill svg');
+  const timerEls = document.querySelectorAll('[data-live-timer-text]');
+  const timerBar = document.querySelector('[data-live-timer-bar]');
   if (codeEl && (stepChanged || forceRender)) {
     codeEl.textContent = `${ui.liveQr.code6.slice(0, 3)} ${ui.liveQr.code6.slice(3)}`;
   }
   if (qrEl && (stepChanged || forceRender)) {
     qrEl.innerHTML = renderQrSvg(buildAttendanceQrUrl(sess.id, ui.liveQr.code6), {
-      sizePx: 210,
-      fg: '#091529',
+      sizePx: 220,
+      fg: '#16243A',
       bg: '#FFFFFF',
     });
   }
-  if (pillSvg) {
-    const r = 24;
-    const circ = 2 * Math.PI * r;
-    const offset = circ * (1 - ui.liveQr.secondsLeft / WINDOW_SECONDS);
-    const arc = pillSvg.querySelectorAll('circle')[1];
-    const txt = pillSvg.querySelector('text');
-    if (arc) arc.setAttribute('stroke-dashoffset', offset.toFixed(1));
-    if (txt) txt.textContent = `${ui.liveQr.secondsLeft}s`;
+  timerEls.forEach((el) => {
+    el.textContent = formatCountdownMMSS(ui.liveQr.secondsLeft);
+  });
+  if (timerBar) {
+    const pct = Math.max(0, Math.min(100, Math.round((ui.liveQr.secondsLeft / WINDOW_SECONDS) * 100)));
+    timerBar.style.width = `${pct}%`;
   }
 }
 
@@ -464,7 +466,7 @@ function getPageTitle() {
   }
   const map = {
     overview: 'Sınıf Genel Bakış',
-    attendance: 'Yoklama & 25sn QR',
+    attendance: 'Yoklama & QR',
     'plus-minus': 'Artı / Eksi Defteri',
     missions: 'Görevler & Fiiller',
     students: 'Öğrenciler & Gruplar',
@@ -482,7 +484,7 @@ function renderSidebar() {
 
   const teacherNav = [
     { id: 'overview', label: 'Genel Bakış', icon: icons.overview(17) },
-    { id: 'attendance', label: 'Yoklama & 25sn QR', icon: icons.attendance(17) },
+    { id: 'attendance', label: 'Yoklama & QR', icon: icons.attendance(17) },
     { id: 'plus-minus', label: 'Artı / Eksi', icon: icons.plusMinus(17) },
     { id: 'missions', label: 'Görevler & Fiiller', icon: icons.missions(17) },
     {
@@ -767,6 +769,8 @@ function renderMainView() {
           checkinMsg: ui.checkinMsg,
           checkinCodePrefill: ui.checkinCodePrefill,
           lbScope: ui.lbScope,
+          homeTab: ui.homeTab,
+          liveQr: ui.liveQr,
         });
     }
   }
@@ -900,9 +904,11 @@ function render() {
       ? '[data-verb-list-search]'
       : activeEl?.matches?.('[data-oxford-search]')
         ? '[data-oxford-search]'
-        : activeEl?.matches?.('[data-note-search]')
-          ? '[data-note-search]'
-          : null;
+        : activeEl?.matches?.('[data-grammar-search]')
+          ? '[data-grammar-search]'
+          : activeEl?.matches?.('[data-note-search]')
+            ? '[data-note-search]'
+            : null;
   const selStart = focusedAttr ? activeEl.selectionStart : null;
 
   appRoot.innerHTML = `
@@ -973,7 +979,7 @@ window.addEventListener('beforeinstallprompt', (ev) => {
 
 document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-close-ann-backdrop], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-grammar-topic], [data-grammar-mode], [data-grammar-quiz-pick], [data-grammar-quiz-next], [data-grammar-save-note], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-home-tab], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-close-ann-backdrop], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-grammar-topic], [data-grammar-mode], [data-grammar-quiz-pick], [data-grammar-quiz-next], [data-grammar-save-note], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
   );
   if (!target) return;
 
@@ -1004,12 +1010,18 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (target.hasAttribute('data-home-tab')) {
+    ui.homeTab = target.getAttribute('data-home-tab') || 'missions';
+    render();
+    return;
+  }
+
   if (target.hasAttribute('data-quick-start-qr')) {
     ui.teacherRoute = 'attendance';
     ui.attMode = 'daily';
     try {
       resetLiveQrTicker();
-      const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'rolling15' });
+      const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode: 'quick60' });
       if (res?.session) {
         ui.liveQr = {
           sessionId: res.session.id,
@@ -1019,7 +1031,7 @@ document.addEventListener('click', async (e) => {
         };
       }
       render();
-      showToast('Yeni 25 saniyelik canlı QR yoklama başlatıldı!');
+      showToast('1 dakikalık QR yoklama başlatıldı!');
     } catch (err) {
       showToast(err.message || 'Canlı yoklama başlatılamadı.');
     }
@@ -1027,7 +1039,7 @@ document.addEventListener('click', async (e) => {
   }
 
   if (target.hasAttribute('data-start-live-att')) {
-    const mode = target.getAttribute('data-start-live-att') || 'rolling15';
+    const mode = target.getAttribute('data-start-live-att') || 'quick60';
     try {
       resetLiveQrTicker();
       const res = await store.startLiveAttendanceSession({ classId: store.state.activeClassId, mode });
@@ -1040,7 +1052,7 @@ document.addEventListener('click', async (e) => {
         };
       }
       render();
-      showToast(mode === 'quick15' ? '25 saniyelik tek atımlık yoklama başladı!' : 'Yeni 25 sn dönen QR yoklama açıldı!');
+      showToast('1 dakikalık QR yoklama açıldı!');
     } catch (err) {
       showToast(err.message || 'Canlı yoklama başlatılamadı.');
     }
@@ -1738,6 +1750,11 @@ document.addEventListener('input', (e) => {
     render();
     return;
   }
+  if (e.target.matches('[data-grammar-search]')) {
+    ui.grammar.search = e.target.value;
+    render();
+    return;
+  }
   if (e.target.matches('[data-note-search]')) {
     ui.noteSearch = e.target.value;
     render();
@@ -1749,6 +1766,32 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-studio-group-select]')) {
+    stopAudio();
+    initStudioDeck(store.state.activeStudentId, e.target.value);
+    render();
+    return;
+  }
+  if (e.target.matches('[data-oxford-level-select]')) {
+    stopAudio();
+    ui.oxford.levelFilter = e.target.value;
+    ui.oxford.index = 0;
+    ui.oxford.revealed = false;
+    ui.oxford.quizPicked = null;
+    ui.oxford.listLimit = 40;
+    render();
+    return;
+  }
+  if (e.target.matches('[data-grammar-topic-select]')) {
+    stopAudio();
+    ui.grammar.topicId = e.target.value;
+    ui.grammar.search = '';
+    ui.grammar.quizIndex = 0;
+    ui.grammar.quizPicked = null;
+    ui.grammar.quizScore = 0;
+    render();
+    return;
+  }
   if (e.target.matches('[data-pick-date]')) {
     if (e.target.value) store.setSelectedDate(e.target.value);
     return;
@@ -1827,9 +1870,12 @@ document.addEventListener('submit', async (e) => {
     store.addPlusMinus(studentId, type, reason);
     const updatedPm = store.getStudentPlusMinus(studentId);
     const netLabel = updatedPm.net > 0 ? `+${updatedPm.net}` : String(updatedPm.net);
-    showToast(
-      `${store.getStudentDisplayName(student)}: ${type === 'plus' ? '+1 Artı' : '−1 Eksi'} (Net: ${netLabel})`
-    );
+    const studentName = store.getStudentDisplayName(student);
+    if (type === 'minus' && updatedPm.hasThreeMinusAlert) {
+      showToast(`Uyarı · ${studentName}: ${updatedPm.minusAlertCount} eksi bakiyesi birikti!`);
+    } else {
+      showToast(`${studentName}: ${type === 'plus' ? '+1 Artı' : '−1 Eksi'} (Net: ${netLabel})`);
+    }
     return;
   }
 
@@ -1919,6 +1965,12 @@ document.addEventListener('submit', async (e) => {
     initStudioDeck(found.id, 'all');
     store.setRole('student', found.id);
     showToast(`Hoş geldin, ${store.getStudentDisplayName(found)}!`);
+    const loginPm = store.getStudentPlusMinus(found.id);
+    if (loginPm.hasThreeMinusAlert) {
+      setTimeout(() => {
+        showToast(`Uyarı · ${loginPm.minusAlertCount} eksi bakiyeniz birikti!`);
+      }, 650);
+    }
     return;
   }
 
