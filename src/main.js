@@ -64,6 +64,7 @@ const ui = {
   annSlideIndex: 0,
   lbScope: 'group',
   homeTab: 'missions',
+  teacherFilter: 'all',
   noteSearch: '',
   editingNoteId: null,
   showNewNote: false,
@@ -803,7 +804,7 @@ function renderMainView() {
       return renderHelpView(ui);
     case 'overview':
     default:
-      return renderTeacherOverview({ searchQuery: ui.searchQuery });
+      return renderTeacherOverview({ searchQuery: ui.searchQuery, teacherFilter: ui.teacherFilter });
   }
 }
 
@@ -981,7 +982,7 @@ window.addEventListener('beforeinstallprompt', (ev) => {
 
 document.addEventListener('click', async (e) => {
   const target = e.target.closest(
-    '[data-toggle-theme], [data-nav], [data-student-nav], [data-home-tab], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-close-ann-backdrop], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-grammar-topic], [data-grammar-mode], [data-grammar-quiz-pick], [data-grammar-quiz-next], [data-grammar-save-note], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
+    '[data-toggle-theme], [data-nav], [data-student-nav], [data-home-tab], [data-teacher-filter], [data-select-class], [data-delegate-group], [data-open-mobile-menu], [data-close-mobile-menu], [data-att-mode], [data-select-date], [data-jump-date], [data-att-student], [data-mark-all-present], [data-export-attendance], [data-start-live-att], [data-close-live-att], [data-quick-start-qr], [data-quick-new-announcement], [data-quick-new-mission], [data-open-announcement], [data-ann-step], [data-ann-goto], [data-lb-scope], [data-open-new-ann], [data-close-ann-modal], [data-close-ann-backdrop], [data-toggle-pin-ann], [data-delete-ann], [data-delete-mission], [data-toggle-new-note], [data-toggle-note-pin], [data-start-edit-note], [data-cancel-edit-note], [data-delete-note], [data-delegate-mark-late], [data-open-qr-scanner], [data-close-qr-scanner], [data-pm-sort], [data-pm-open], [data-close-popover], [data-pm-toggle-history], [data-pm-delete], [data-toggle-new-mission], [data-toggle-new-student], [data-toggle-group-manager], [data-open-group-manager], [data-delete-group], [data-student-scope], [data-toggle-pm-perm], [data-toggle-student-group], [data-open-student], [data-close-drawer], [data-close-drawer-backdrop], [data-open-login], [data-logout], [data-close-login], [data-login-tab], [data-fill-code], [data-studio-mode], [data-studio-group], [data-studio-reveal], [data-studio-grade], [data-studio-next], [data-jump-verb], [data-home-jump-verb], [data-speak-triplet], [data-speak-word], [data-speak-sentence], [data-set-audio-rate], [data-verb-save-note], [data-oxford-mode], [data-oxford-level], [data-oxford-reveal], [data-oxford-mark], [data-oxford-next], [data-oxford-speak-word], [data-oxford-quiz-pick], [data-oxford-save-note], [data-oxford-jump], [data-oxford-more], [data-grammar-topic], [data-grammar-mode], [data-grammar-quiz-pick], [data-grammar-quiz-next], [data-grammar-save-note], [data-help-platform], [data-trigger-pwa-install], [data-toggle-studied]'
   );
   if (!target) return;
 
@@ -1014,6 +1015,12 @@ document.addEventListener('click', async (e) => {
 
   if (target.hasAttribute('data-home-tab')) {
     ui.homeTab = target.getAttribute('data-home-tab') || 'missions';
+    render();
+    return;
+  }
+
+  if (target.hasAttribute('data-teacher-filter')) {
+    ui.teacherFilter = target.getAttribute('data-teacher-filter') || 'all';
     render();
     return;
   }
