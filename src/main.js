@@ -75,10 +75,11 @@ const ui = {
   showGroupManager: false,
   drawerStudentId: null,
   mobileMenuOpen: false,
-  loginOpen: Boolean(initialAttSession && store.state.role === 'teacher'),
+  loginOpen: !store.localSession.loggedIn || Boolean(initialAttSession && store.state.role === 'teacher'),
   loginTab: 'student',
   loginError: '',
-  loginAllowClose: true,
+  loginAllowClose: Boolean(store.localSession.loggedIn),
+  pwdMsg: null,
   popover: null,
   helpPlatform: detectDefaultMobilePlatform(),
   deferredInstallPrompt: null,
@@ -741,7 +742,7 @@ function renderMainView() {
           showNewNote: ui.showNewNote,
         });
       case 'student-profile':
-        return renderStudentProfileView(sid);
+        return renderStudentProfileView(sid, { pwdMsg: ui.pwdMsg });
       case 'help':
         return renderHelpView(ui);
       case 'student-plus-minus': {
@@ -890,6 +891,7 @@ function renderPortals() {
         loginTab: ui.loginTab,
         errorMsg: ui.loginError,
         allowClose: ui.loginAllowClose,
+        theme: ui.theme,
       })
     );
   }
@@ -1392,11 +1394,13 @@ document.addEventListener('click', async (e) => {
   if (target.hasAttribute('data-logout')) {
     stopAudio();
     stopQrScanner();
+    store.logout();
     ui.loginOpen = true;
     ui.loginTab = 'student';
     ui.loginAllowClose = false;
     ui.loginError = '';
     ui.checkinMsg = null;
+    ui.pwdMsg = null;
     ui.mobileMenuOpen = false;
     ui.drawerStudentId = null;
     ui.popover = null;
@@ -1947,18 +1951,41 @@ document.addEventListener('submit', async (e) => {
     return;
   }
 
+  if (e.target.matches('[data-student-password-form]')) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const newCode = String(fd.get('newCode') || '').trim();
+    const confirmCode = String(fd.get('confirmCode') || '').trim();
+    if (newCode !== confirmCode) {
+      ui.pwdMsg = { ok: false, text: 'Girdiğiniz iki şifre birbiriyle eşleşmiyor.' };
+      render();
+      return;
+    }
+    const res = await store.changeStudentLoginCode(store.state.activeStudentId, newCode);
+    if (res.ok) {
+      ui.pwdMsg = { ok: true, text: `Yeni giriş şifren kaydedildi: ${res.code}` };
+      showToast('Giriş şifren başarıyla güncellendi!');
+    } else {
+      ui.pwdMsg = { ok: false, text: res.error };
+    }
+    render();
+    return;
+  }
+
   if (e.target.matches('[data-student-code-form]')) {
     e.preventDefault();
     const code = new FormData(e.target).get('code')?.toString().trim();
     const found = store.getStudentByCode(code);
     if (!found) {
-      ui.loginError = 'Bu koda ait öğrenci bulunamadı. Örnek kodları deneyebilirsiniz (örn: 1014).';
+      ui.loginError = 'Giriş şifresi bulunamadı. Lütfen şifrenizi kontrol edin.';
       renderPortals();
       return;
     }
     ui.loginOpen = false;
+    ui.loginAllowClose = true;
     ui.loginError = '';
     ui.checkinMsg = null;
+    ui.pwdMsg = null;
     ui.studentRoute = 'student-home';
     ui.delegateGroupId = found.groupIds?.[0] || null;
     ui.searchQuery = '';
@@ -1979,11 +2006,12 @@ document.addEventListener('submit', async (e) => {
     const pin = new FormData(e.target).get('pin')?.toString().trim();
     const res = await store.verifyTeacherLogin(pin);
     if (!res.ok) {
-      ui.loginError = res.error || 'Öğretmen PIN kodu hatalı (varsayılan: 0000).';
+      ui.loginError = res.error || 'Öğretmen PIN kodu hatalı.';
       renderPortals();
       return;
     }
     ui.loginOpen = false;
+    ui.loginAllowClose = true;
     ui.loginError = '';
     ui.searchQuery = '';
     render();

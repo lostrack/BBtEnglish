@@ -20,7 +20,7 @@ function loadLocalSession() {
   } catch {
     // ignore
   }
-  return { role: 'teacher', activeClassId: 'uni-a', activeStudentId: 'st-b08', teacherPin: '0000' };
+  return { loggedIn: false, role: 'student', activeClassId: 'uni-a', activeStudentId: 'st-b08', teacherPin: '' };
 }
 
 function saveLocalSession(sess) {
@@ -35,10 +35,10 @@ class Store {
   constructor() {
     this.localSession = loadLocalSession();
     this.state = this.loadCached();
-    this.state.role = this.localSession.role || 'teacher';
+    this.state.role = this.localSession.role || 'student';
     this.state.activeClassId = this.localSession.activeClassId || 'uni-a';
-    this.state.activeStudentId = this.localSession.activeStudentId || 'st-2';
-    this.state.teacherPin = this.localSession.teacherPin || '0000';
+    this.state.activeStudentId = this.localSession.activeStudentId || 'st-b08';
+    this.state.teacherPin = this.localSession.teacherPin || '';
 
     this.listeners = new Set();
     this.syncStatus = 'connecting'; // 'connecting' | 'connected' | 'offline'
@@ -584,6 +584,7 @@ class Store {
       if (this.state.liveSession) delete this.state.liveSession.secret;
     }
     this.localSession = {
+      loggedIn: true,
       role: this.state.role,
       activeClassId: this.state.activeClassId,
       activeStudentId: this.state.activeStudentId,
@@ -591,6 +592,42 @@ class Store {
     };
     saveLocalSession(this.localSession);
     this.notify();
+  }
+
+  logout() {
+    this.teacherSessionSecret = null;
+    if (this.state.liveSession) delete this.state.liveSession.secret;
+    this.localSession = {
+      ...this.localSession,
+      loggedIn: false,
+      teacherPin: '',
+    };
+    this.state.teacherPin = '';
+    saveLocalSession(this.localSession);
+    this.notify();
+  }
+
+  async changeStudentLoginCode(studentId, newCode) {
+    const st = this.getStudentById(studentId);
+    if (!st) return { ok: false, error: 'Öğrenci kaydı bulunamadı.' };
+    const clean = String(newCode || '').replace(/\s+/g, '');
+    if (!/^\d{4,6}$/.test(clean)) {
+      return { ok: false, error: 'Yeni şifre 4 ile 6 hane arasında sadece rakam olmalıdır.' };
+    }
+    try {
+      const res = await callRpc('student_change_login_code', {
+        p_current_code: st.code,
+        p_new_code: clean,
+      });
+      if (res?.ok) {
+        st.code = res.code || clean;
+        this.notify();
+        return { ok: true, code: st.code };
+      }
+      return { ok: false, error: res?.error || 'Şifre güncellenemedi.' };
+    } catch {
+      return { ok: false, error: 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.' };
+    }
   }
 
   setActiveClass(classId) {
@@ -1114,7 +1151,16 @@ class Store {
   addStudent({ groupIds, name, number, canManagePlusMinus = false }) {
     const cleanName = name.trim();
     const numStr = String(number || Math.floor(120 + Math.random() * 180));
-    const code = `${numStr}${Math.floor(1 + Math.random() * 8)}`.slice(0, 4).padEnd(4, '7');
+    const existingCodes = new Set(this.state.students.map((s) => String(s.code)));
+    let code = '';
+    for (let i = 0; i < 40; i++) {
+      const cand = String(1000 + Math.floor(Math.random() * 9000));
+      if (!existingCodes.has(cand) && new Set(cand).size >= 3) {
+        code = cand;
+        break;
+      }
+    }
+    if (!code) code = String(1000 + Math.floor(Math.random() * 9000));
     const validGroups = Array.isArray(groupIds) && groupIds.length > 0 ? groupIds : [this.state.activeClassId];
 
     const student = {
