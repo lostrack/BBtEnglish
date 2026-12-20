@@ -1,152 +1,129 @@
 import { store, escapeHTML } from '../store.js';
 import { icons } from '../icons.js';
 
-export function renderLoginGate({ loginTab = 'student', errorMsg = '', allowClose = false }) {
-  const sampleStudents = [
-    store.getStudentById('st-b08'), // Muhammed Said Alğan (Yetkili · B)
-    store.getStudentById('st-a02'), // Ayşe Pınar Karaman (Yetkili · A)
-    store.getStudentById('st-a01'), // Ayşe Kıran (A)
-    store.getStudentById('st-b17'), // Firdevs Nisa Seymen (B)
-  ].filter(Boolean);
-
+export function renderLoginGate({ loginTab = 'student', errorMsg = '', allowClose = false, theme = 'light' }) {
   return `
-    <div class="login-gate" role="dialog" aria-modal="true" aria-label="BBT English Giriş Ekranı">
-      <section class="login-editorial">
-        ${icons.motifRings()}
-        <div style="display:flex;align-items:center;gap:12px;position:relative;z-index:1;">
-          <div class="brand-crest">${icons.crest(40)}</div>
+    <div class="login-gate-v2" role="dialog" aria-modal="true" aria-label="BBT English Giriş Ekranı">
+      <div class="login-top-bar">
+        <div class="login-brand-mini">
+          <span class="brand-crest">${icons.crest(34)}</span>
           <div>
-            <div class="brand-title">BBT English</div>
-            <div class="brand-subtitle">Grup, Yoklama & Çalışma Stüdyosu</div>
+            <div class="login-brand-name">BBT English</div>
+            <div class="login-brand-sub">${escapeHTML(store.state.teacherName)}</div>
           </div>
         </div>
 
-        <div style="margin:40px 0;">
-          <h1 class="login-heading">Herkes kendi panelinde, net ve düzenli takip.</h1>
-          <p class="login-desc">
-            Öğrenciler 4 haneli kodlarıyla giriş yaparak yalnızca kendi ödevlerini, yaklaşan derslerini ve Irregular Verbs ilerlemelerini görür. Öğretmen ise Üniversiteli A, Üniversiteli B ve Pazar Grubu yoklamalarını ayrı ayrı yönetir.
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="theme-toggle-btn" data-toggle-theme aria-label="Tema değiştir">
+            ${theme === 'dark' ? icons.sun(15) : icons.moon(15)}
+            <span class="theme-toggle-label">${theme === 'dark' ? 'Gündüz' : 'Gece'}</span>
+          </button>
+          ${
+            allowClose
+              ? `<button type="button" class="icon-btn" data-close-login aria-label="Kapat">${icons.x(17)}</button>`
+              : ''
+          }
+        </div>
+      </div>
+
+      <div class="login-center-stage">
+        <section class="login-hero-col">
+          <h1 class="login-v2-heading">İngilizce çalışma masan her zaman elinin altında.</h1>
+          <p class="login-v2-desc">
+            Düzensiz fiiller, Oxford 3000 kelimeleri, British telaffuz, konu kartları ve sınıf yoklamaları tek bir sade alanda.
           </p>
 
-          <div class="login-specimen-strip">
-            <div class="login-specimen-item">
-              <div class="verb-form-label">V1 · Base</div>
-              <div style="font-size:1.25rem;font-weight:700;">write</div>
-            </div>
-            <div class="login-specimen-item">
-              <div class="verb-form-label">V2 · Past</div>
-              <div style="font-size:1.25rem;font-weight:700;">wrote</div>
-            </div>
-            <div class="login-specimen-item">
-              <div class="verb-form-label">V3 · Participle</div>
-              <div style="font-size:1.25rem;font-weight:700;">written</div>
-            </div>
+          <div class="login-feature-pills">
+            <span class="login-feature-pill">${icons.bookOpen(14)} 164 Irregular Verbs</span>
+            <span class="login-feature-pill">${icons.bookmark(14)} Oxford 3000</span>
+            <span class="login-feature-pill">${icons.layers(14)} Konu Kartları</span>
+            <span class="login-feature-pill">${icons.qr(14)} Hızlı QR Yoklama</span>
           </div>
-        </div>
 
-        <div style="font-size:var(--text-xs);color:var(--ink-on-navy-muted);">
-          BBT English · Üniversiteli A · Üniversiteli B · Pazar Grubu
-        </div>
-      </section>
+          <div class="login-groups-foot">
+            ${store.state.classes.map((c) => `<span class="group-tag">${escapeHTML(c.name)}</span>`).join('')}
+          </div>
+        </section>
 
-      <section class="login-panel-wrap">
-        <div class="login-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-            <div class="segmented" style="width:100%;" role="tablist">
-              <button type="button" class="seg-btn ${loginTab === 'student' ? 'is-active' : ''}" style="flex:1;" data-login-tab="student">
-                Öğrenci Girişi
-              </button>
-              <button type="button" class="seg-btn ${loginTab === 'teacher' ? 'is-active' : ''}" style="flex:1;" data-login-tab="teacher">
-                Öğretmen Girişi
-              </button>
-            </div>
-            ${
-              allowClose
-                ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;" data-close-login aria-label="Kapat">${icons.x(16)}</button>`
-                : ''
-            }
+        <section class="login-card-v2">
+          <div class="mode-tabs mode-tabs-2" role="tablist" style="width:100%;margin-bottom:20px;">
+            <button type="button" class="mode-tab ${loginTab === 'student' ? 'is-active' : ''}" data-login-tab="student">
+              ${icons.user(14)} Öğrenci Girişi
+            </button>
+            <button type="button" class="mode-tab ${loginTab === 'teacher' ? 'is-active' : ''}" data-login-tab="teacher">
+              ${icons.graduation(14)} Öğretmen Girişi
+            </button>
           </div>
 
           ${
             loginTab === 'student'
               ? `
-            <div style="margin-bottom:14px;">
-              <h2 style="margin:0;font-size:1.15rem;font-weight:700;color:var(--ink-primary);">Öğrenci Paneli</h2>
-              <p style="margin:3px 0 0;font-size:var(--text-xs);color:var(--ink-secondary);">4 haneli kişisel öğrenci kodunu gir</p>
+            <div style="margin-bottom:18px;">
+              <h2 class="login-card-title">Hoş Geldin</h2>
+              <p class="login-card-sub">Kişisel giriş şifreni yazarak çalışma alanına geç.</p>
             </div>
 
-            <form data-student-code-form>
-              <label class="field-label" for="student-code-input">Öğrenci Kodu</label>
+            <form data-student-code-form autocomplete="off">
+              <label class="field-label" for="student-code-input">Öğrenci Şifresi</label>
               <input
                 id="student-code-input"
                 name="code"
-                type="text"
+                type="password"
                 inputmode="numeric"
-                maxlength="4"
-                class="code-input"
-                placeholder="2008"
-                autocomplete="off"
+                minlength="4"
+                maxlength="6"
+                class="code-input-v2"
+                placeholder="••••"
+                autocomplete="one-time-code"
                 required
               />
               ${
                 errorMsg
-                  ? `<div style="margin-top:8px;font-size:var(--text-xs);color:var(--absent);font-weight:600;">${escapeHTML(errorMsg)}</div>`
+                  ? `<div class="login-error-box">${icons.alert(15)} <span>${escapeHTML(errorMsg)}</span></div>`
                   : ''
               }
-              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:14px;padding:10px;">
+              <button type="submit" class="btn btn-primary login-submit-btn">
                 ${icons.login(16)} Giriş Yap
               </button>
             </form>
 
-            <div class="demo-codes">
-              <span style="width:100%;font-size:var(--text-xs);color:var(--ink-muted);">Hızlı test için örnek öğrenci kodları:</span>
-              ${sampleStudents
-                .map((s) => {
-                  const tag = s.canManagePlusMinus
-                    ? 'Yetkili'
-                    : (s.groupIds?.length || 0) > 1
-                      ? 'Çoklu Grup'
-                      : store.getClassById(s.groupIds[0])?.name || '';
-                  return `
-                    <button type="button" class="demo-code-chip" data-fill-code="${escapeHTML(s.code)}">
-                      ${escapeHTML(store.getStudentDisplayName(s).split(' ')[0])} (${escapeHTML(tag)}) · ${escapeHTML(s.code)}
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
+            <p class="login-hint-note">
+              Şifreni giriş yaptıktan sonra <strong>Profilim</strong> bölümünden dilediğin zaman değiştirebilirsin.
+            </p>
           `
               : `
-            <div style="margin-bottom:14px;">
-              <h2 style="margin:0;font-size:1.15rem;font-weight:700;color:var(--ink-primary);">Öğretmen Girişi</h2>
-              <p style="margin:3px 0 0;font-size:var(--text-xs);color:var(--ink-secondary);">Öğretmen PIN kodunu girin (varsayılan: 0000)</p>
+            <div style="margin-bottom:18px;">
+              <h2 class="login-card-title">Öğretmen Paneli</h2>
+              <p class="login-card-sub">Sınıf yönetimi için öğretmen PIN kodunu girin.</p>
             </div>
 
-            <form data-teacher-pin-form>
+            <form data-teacher-pin-form autocomplete="off">
               <label class="field-label" for="teacher-pin-input">Öğretmen PIN</label>
               <input
                 id="teacher-pin-input"
                 name="pin"
                 type="password"
                 inputmode="numeric"
+                minlength="4"
                 maxlength="6"
-                class="code-input"
+                class="code-input-v2"
                 placeholder="••••"
-                value="0000"
+                autocomplete="off"
                 required
               />
               ${
                 errorMsg
-                  ? `<div style="margin-top:8px;font-size:var(--text-xs);color:var(--absent);font-weight:600;">${escapeHTML(errorMsg)}</div>`
+                  ? `<div class="login-error-box">${icons.alert(15)} <span>${escapeHTML(errorMsg)}</span></div>`
                   : ''
               }
-              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:14px;padding:10px;">
-                ${icons.login(16)} Öğretmen Paneline Gir
+              <button type="submit" class="btn btn-primary login-submit-btn">
+                ${icons.login(16)} Panele Gir
               </button>
             </form>
           `
           }
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   `;
 }
