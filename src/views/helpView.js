@@ -57,8 +57,8 @@ export function renderHelpView(ui) {
 
   const faqs = [
     {
-      q: '25 saniyelik QR Yoklama nasıl çalışır?',
-      a: 'Öğretmen tahtaya QR ve 6 haneli kodu yansıttığında sıfırdan 25 saniye başlar ve kod her 25 saniyede bir kriptografik olarak yenilenir. Öğrenci Ana Sayfa’daki Canlı Yoklama kartından kamerasıyla okutarak veya 6 haneli kodu yazarak yalnızca kendi cihazından yoklamasını onaylar.',
+      q: '1 dakikalık QR Yoklama nasıl çalışır?',
+      a: 'Öğretmen QR Yoklama’yı başlattığında tahtada 1 dakikalık yeni bir QR kod ve 6 haneli kod açılır. Öğrenci Ana Sayfa’dan QR kodu kamerasıyla okutarak veya 6 haneli kodu yazarak tek dokunuşla yoklamasını onaylar; 1 dakika bitince yoklama kendiliğinden kapanır.',
     },
     {
       q: 'Irregular Verbs ve Oxford 3000 telaffuzları hangi aksanda?',

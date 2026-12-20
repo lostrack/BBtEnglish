@@ -55,9 +55,11 @@ export function buildQuizChoices(targetWord, allWords) {
   const sameLevelPool = allWords.filter(
     (w) => w.w !== targetWord.w && (w.t || w.d) && w.l === targetWord.l
   );
-  const pool = sameLevelPool.length >= 12 ? sameLevelPool : allWords.filter((w) => w.w !== targetWord.w && (w.t || w.d));
+  const pool =
+    sameLevelPool.length >= 12
+      ? sameLevelPool
+      : allWords.filter((w) => w.w !== targetWord.w && (w.t || w.d));
 
-  // Deterministic pseudo-random shuffle seeded by word characters so choices stay stable across re-renders
   const seed = targetWord.w.split('').reduce((acc, ch) => acc + ch.charCodeAt(0) * 17, 13);
   const distractors = [];
   const used = new Set([correctLabel.toLowerCase()]);
@@ -71,7 +73,6 @@ export function buildQuizChoices(targetWord, allWords) {
     }
   }
   const options = [{ word: targetWord.w, label: correctLabel, isCorrect: true }, ...distractors];
-  // Rotate options based on seed
   const shift = seed % options.length;
   return [...options.slice(shift), ...options.slice(0, shift)];
 }
@@ -88,7 +89,7 @@ export function renderOxfordStudio(ui) {
   if (!allWords) {
     return `
       <div class="card" style="text-align:center;padding:42px 24px;">
-        <div class="text-sm text-muted">Oxford 3000 kelime arşivi yükleniyor...</div>
+        <div class="text-sm text-muted">Oxford 3000 kelimeleri yükleniyor...</div>
       </div>
     `;
   }
@@ -110,17 +111,19 @@ export function renderOxfordStudio(ui) {
 
   if (ox.mode === 'flashcard') {
     stageHtml = `
-      <div class="verb-deck-wrap">
+      <div class="study-focused-wrap">
         <div class="verb-stage ${ox.anim ? `anim-${ox.anim}` : ''}">
           <div class="verb-stage-top">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="verb-level-tag lvl-${current.l}">CEFR ${current.l}</span>
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+              <span class="verb-level-tag lvl-${current.l}">${current.l}</span>
               ${current.p ? `<span class="stage-group-tag">${escapeHTML(current.p)}</span>` : ''}
-              ${currentStatus === 'mastered'
-                ? `<span class="badge badge-present">${icons.check(12)} Öğrenildi</span>`
-                : currentStatus === 'review'
-                  ? `<span class="badge badge-late">Tekrarda</span>`
-                  : ''}
+              ${
+                currentStatus === 'mastered'
+                  ? `<span class="badge badge-present">${icons.check(12)} Öğrenildi</span>`
+                  : currentStatus === 'review'
+                    ? `<span class="badge badge-late">Tekrarda</span>`
+                    : ''
+              }
             </div>
             <span class="stage-counter tabular">${currentIdx + 1} / ${activeDeck.length}</span>
           </div>
@@ -128,69 +131,73 @@ export function renderOxfordStudio(ui) {
           <div class="oxford-word-hero">
             <div>
               <h2 class="oxford-word-title">${escapeHTML(current.w)}</h2>
-              <div class="oxford-meta-line">
-                ${current.i ? `<span class="verb-ipa" style="margin:0;font-size:0.9rem;">${escapeHTML(current.i)}</span>` : ''}
-              </div>
+              ${current.i ? `<div class="verb-ipa" style="margin-top:4px;font-size:0.88rem;">${escapeHTML(current.i)}</div>` : ''}
             </div>
             <div class="study-audio-bar">
               <button type="button" class="audio-btn ${ox.isAudioPlaying ? 'is-playing' : ''}" data-oxford-speak-word="${escapeHTML(current.w)}">
-                ${ox.isAudioPlaying ? `<span class="audio-bars"><span></span><span></span><span></span></span>` : icons.volume(16)}
-                <span>British Dinle</span>
+                ${ox.isAudioPlaying ? `<span class="audio-bars"><span></span><span></span><span></span></span>` : icons.volume(15)}
+                <span>Dinle</span>
               </button>
-              <button type="button" class="rate-pill ${audioRate === 'normal' ? 'is-active' : ''}" data-set-audio-rate="normal">1.0x</button>
-              <button type="button" class="rate-pill ${audioRate === 'slow' ? 'is-active' : ''}" data-set-audio-rate="slow">0.8x Yavaş</button>
+              <button type="button" class="rate-pill ${audioRate === 'slow' ? 'is-active' : ''}" data-set-audio-rate="${audioRate === 'slow' ? 'normal' : 'slow'}">
+                ${audioRate === 'slow' ? '0.8x Yavaş' : '1.0x'}
+              </button>
             </div>
           </div>
 
-          ${ox.revealed ? `
+          ${
+            ox.revealed
+              ? `
             ${current.t ? `
               <div class="oxford-meaning-tr">
-                <div class="oxford-def-label">Türkçe Karşılığı</div>
+                <div class="oxford-def-label">Türkçe</div>
                 ${escapeHTML(current.t)}
               </div>
             ` : ''}
 
             ${current.d ? `
               <div class="oxford-def-box">
-                <div class="oxford-def-label">İngilizce Açıklama</div>
-                <div style="font-size:var(--text-sm);color:var(--ink-primary);line-height:1.55;">${escapeHTML(current.d)}</div>
+                <div class="oxford-def-label">İngilizce Tanım</div>
+                <div style="font-size:var(--text-sm);color:var(--ink-primary);line-height:1.58;">${escapeHTML(current.d)}</div>
               </div>
             ` : ''}
 
             ${current.e ? `
               <div class="verb-example-row" style="margin-top:10px;">
                 <div>
-                  <div class="verb-example-tense">Örnek Cümle (British Audio)</div>
+                  <div class="verb-example-tense">Örnek Cümle</div>
                   <div class="verb-example-text">“${escapeHTML(current.e)}”</div>
                 </div>
-                <button type="button" class="mini-speak-btn" data-speak-sentence="${escapeHTML(current.e)}" title="Cümleyi British aksanla dinle" aria-label="Cümleyi dinle">
+                <button type="button" class="mini-speak-btn" data-speak-sentence="${escapeHTML(current.e)}" aria-label="Cümleyi dinle">
                   ${icons.volume(15)}
                 </button>
               </div>
             ` : ''}
-          ` : `
-            <div class="oxford-def-box" style="text-align:center;padding:24px 18px;margin-top:18px;">
-              <div class="text-sm text-muted">Önce anlamını zihninden hatırlamaya çalış, ardından kartı aç.</div>
+          `
+              : `
+            <div class="oxford-def-box" style="text-align:center;padding:24px 16px;margin-top:16px;">
+              <div class="text-sm text-muted">Anlamını zihninden tahmin et, ardından kartı aç.</div>
             </div>
-          `}
+          `
+          }
 
-          <div class="stage-actions">
-            ${!ox.revealed ? `
-              <button type="button" class="btn-stage-reveal" data-oxford-reveal="1">Anlamını & Örneği Göster</button>
-              <button type="button" class="btn-stage-again" data-oxford-next="1">Atla ${icons.chevronRight(15)}</button>
-            ` : `
-              <button type="button" class="btn-stage-know" data-oxford-mark="mastered" data-word="${escapeHTML(current.w)}">
-                ${icons.check(15)} Öğrendim
-              </button>
-              <button type="button" class="btn-stage-again" data-oxford-mark="review" data-word="${escapeHTML(current.w)}">
-                ${icons.refresh(14)} Tekrar Et
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" style="margin-left:auto;" data-oxford-save-note="${escapeHTML(current.w)}">
-                ${icons.note(14)} Notlarıma Ekle
-              </button>
-            `}
+          <div class="stage-actions-clean">
+            ${
+              !ox.revealed
+                ? `<button type="button" class="btn-stage-reveal" style="flex:1;" data-oxford-reveal="1">Anlamını Göster</button>
+                   <button type="button" class="btn-stage-again" data-oxford-next="1">Atla ${icons.chevronRight(15)}</button>`
+                : `
+                  <button type="button" class="btn-stage-know" style="flex:1;justify-content:center;" data-oxford-mark="mastered" data-word="${escapeHTML(current.w)}">
+                    ${icons.check(15)} Öğrendim (+10 XP)
+                  </button>
+                  <button type="button" class="btn-stage-again" style="flex:1;justify-content:center;" data-oxford-mark="review" data-word="${escapeHTML(current.w)}">
+                    ${icons.refresh(14)} Tekrar Et
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-oxford-save-note="${escapeHTML(current.w)}" title="Notlarıma Ekle">
+                    ${icons.note(14)}
+                  </button>
+                `
+            }
           </div>
-          <div class="stage-kbd-hint">İpucu: Önce “British Dinle” ile telaffuzu duy, sonra anlamını kontrol et.</div>
         </div>
       </div>
     `;
@@ -198,13 +205,12 @@ export function renderOxfordStudio(ui) {
     const choices = buildQuizChoices(current, allWords);
     const picked = ox.quizPicked;
     stageHtml = `
-      <div class="verb-deck-wrap">
+      <div class="study-focused-wrap">
         <div class="verb-stage ${ox.anim ? `anim-${ox.anim}` : ''}">
           <div class="verb-stage-top">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span class="verb-level-tag lvl-${current.l}">CEFR ${current.l}</span>
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="verb-level-tag lvl-${current.l}">${current.l}</span>
               ${current.p ? `<span class="stage-group-tag">${escapeHTML(current.p)}</span>` : ''}
-              <span class="text-xs text-muted">Anlam Eşleştirme Alıştırması</span>
             </div>
             <span class="stage-counter tabular">${currentIdx + 1} / ${activeDeck.length}</span>
           </div>
@@ -215,7 +221,7 @@ export function renderOxfordStudio(ui) {
               ${current.i ? `<div class="verb-ipa">${escapeHTML(current.i)}</div>` : ''}
             </div>
             <button type="button" class="audio-btn ${ox.isAudioPlaying ? 'is-playing' : ''}" data-oxford-speak-word="${escapeHTML(current.w)}">
-              ${icons.volume(16)} Dinle
+              ${icons.volume(15)} Dinle
             </button>
           </div>
 
@@ -236,96 +242,83 @@ export function renderOxfordStudio(ui) {
               .join('')}
           </div>
 
-          ${picked !== null ? `
+          ${
+            picked !== null
+              ? `
             <div class="drill-feedback ${ox.quizCorrect ? 'ok' : 'err'}">
-              ${ox.quizCorrect ? 'Harika! Doğru anlamı seçtin.' : `Doğru karşılık: <strong>${escapeHTML(current.t || current.d)}</strong>`}
-              ${current.e ? `<div style="margin-top:6px;font-weight:400;opacity:0.92;">“${escapeHTML(current.e)}”</div>` : ''}
+              ${ox.quizCorrect ? 'Doğru! (+10 XP)' : `Doğru anlam: <strong>${escapeHTML(current.t || current.d)}</strong>`}
+              ${current.e ? `<div style="margin-top:6px;font-weight:400;">“${escapeHTML(current.e)}”</div>` : ''}
             </div>
-            <div class="stage-actions">
-              <button type="button" class="btn-stage-reveal" data-oxford-next="1">Sıradaki Kelime ${icons.chevronRight(15)}</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-oxford-save-note="${escapeHTML(current.w)}">
-                ${icons.note(14)} Notlarıma Ekle
-              </button>
+            <div class="stage-actions-clean">
+              <button type="button" class="btn-stage-reveal" style="flex:1;" data-oxford-next="1">Sıradaki Kelime ${icons.chevronRight(15)}</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-oxford-save-note="${escapeHTML(current.w)}" title="Notlarıma Ekle">${icons.note(14)}</button>
             </div>
-          ` : `
-            <div class="stage-actions">
-              <button type="button" class="btn-stage-again" data-oxford-next="1">Atla ${icons.chevronRight(15)}</button>
+          `
+              : `
+            <div class="stage-actions-clean">
+              <button type="button" class="btn-stage-again" style="margin-left:auto;" data-oxford-next="1">Atla ${icons.chevronRight(15)}</button>
             </div>
-          `}
+          `
+          }
         </div>
       </div>
     `;
   } else {
-    // Searchable Oxford 3000 Word List (paginated for snappy 60fps rendering)
-    const visibleCount = ox.listLimit || 45;
+    // Clean card-based word list (zero cramped multi-column table on mobile!)
+    const visibleCount = ox.listLimit || 40;
     const slice = filtered.slice(0, visibleCount);
     stageHtml = `
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Oxford 3000 Kelime Listesi (${filtered.length} kelime)</h3>
-            <p class="card-subtitle">Herhangi bir kelimeyi British aksanla dinleyebilir veya kartta detaylı çalışabilirsin.</p>
+            <h3 class="card-title">Oxford 3000 (${filtered.length} kelime)</h3>
+            <p class="card-subtitle">Ara, British aksanla dinle veya kartta aç</p>
           </div>
           <div class="search-box">
             ${icons.search(15)}
-            <input type="text" placeholder="İngilizce veya Türkçe ara..." value="${escapeHTML(ox.search || '')}" data-oxford-search="1" />
+            <input type="search" placeholder="İngilizce veya Türkçe ara..." value="${escapeHTML(ox.search || '')}" data-oxford-search="1" />
           </div>
         </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="width:44px;">Ses</th>
-                <th>Kelime</th>
-                <th>Seviye</th>
-                <th>Türkçe & Açıklama</th>
-                <th>Durum</th>
-                <th style="text-align:right;">Çalış</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${slice.length === 0
-                ? `<tr><td colspan="6" style="text-align:center;padding:28px;" class="text-muted">Aramana uyan kelime bulunamadı.</td></tr>`
-                : slice
-                    .map((item) => {
-                      const stCode = student.oxfordMastery?.[item.w.toLowerCase()]?.status || 'new';
-                      const badge =
-                        stCode === 'mastered'
-                          ? `<span class="badge badge-present">Öğrenildi</span>`
-                          : stCode === 'review'
-                            ? `<span class="badge badge-late">Tekrarda</span>`
-                            : `<span class="badge badge-muted">Yeni</span>`;
-                      return `
-                        <tr>
-                          <td>
-                            <button type="button" class="mini-speak-btn" data-oxford-speak-word="${escapeHTML(item.w)}" title="${escapeHTML(item.w)} dinle" aria-label="${escapeHTML(item.w)} dinle">
-                              ${icons.volume(14)}
-                            </button>
-                          </td>
-                          <td>
-                            <div style="font-weight:700;color:var(--ink-primary);">${escapeHTML(item.w)} <span class="text-xs text-muted" style="font-weight:500;">${escapeHTML(item.p || '')}</span></div>
-                            ${item.i ? `<div class="verb-ipa" style="margin:0;">${escapeHTML(item.i)}</div>` : ''}
-                          </td>
-                          <td><span class="verb-level-tag lvl-${item.l}">${item.l}</span></td>
-                          <td>
-                            <div style="font-weight:600;color:var(--ink-primary);font-size:var(--text-sm);">${escapeHTML(item.t || '—')}</div>
-                            ${item.d ? `<div class="text-xs text-muted" style="max-width:340px;white-space:normal;line-height:1.4;">${escapeHTML(item.d)}</div>` : ''}
-                          </td>
-                          <td>${badge}</td>
-                          <td style="text-align:right;">
-                            <button type="button" class="btn btn-secondary btn-xs" data-oxford-jump="${escapeHTML(item.w)}">Kartta Aç</button>
-                          </td>
-                        </tr>
-                      `;
-                    })
-                    .join('')}
-            </tbody>
-          </table>
-        </div>
+
+        ${
+          slice.length === 0
+            ? `<div class="empty-state">Aramana uyan kelime bulunamadı.</div>`
+            : `<div class="mobile-study-list">
+                ${slice
+                  .map((item) => {
+                    const stCode = student.oxfordMastery?.[item.w.toLowerCase()]?.status || 'new';
+                    const badge =
+                      stCode === 'mastered'
+                        ? `<span class="badge badge-present">Öğrenildi</span>`
+                        : stCode === 'review'
+                          ? `<span class="badge badge-late">Tekrar</span>`
+                          : '';
+                    return `
+                      <div class="study-list-card">
+                        <div style="min-width:0;flex:1;">
+                          <div class="study-list-head">
+                            <span class="study-list-word">${escapeHTML(item.w)}</span>
+                            <span class="verb-level-tag lvl-${item.l}">${item.l}</span>
+                            ${item.p ? `<span class="text-xs text-muted">${escapeHTML(item.p)}</span>` : ''}
+                            ${badge}
+                          </div>
+                          <div class="study-list-tr">${escapeHTML(item.t || item.d || '—')}</div>
+                        </div>
+                        <div class="study-list-actions">
+                          <button type="button" class="mini-speak-btn" data-oxford-speak-word="${escapeHTML(item.w)}" aria-label="${escapeHTML(item.w)} dinle">${icons.volume(15)}</button>
+                          <button type="button" class="btn btn-secondary btn-xs" data-oxford-jump="${escapeHTML(item.w)}">Aç</button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+        }
+
         ${filtered.length > visibleCount ? `
           <div style="text-align:center;margin-top:16px;">
             <button type="button" class="btn btn-secondary" data-oxford-more="1">
-              Daha Fazla Göster (${filtered.length - visibleCount} kelime kaldı)
+              Daha Fazla Göster (${filtered.length - visibleCount} kaldı)
             </button>
           </div>
         ` : ''}
@@ -334,28 +327,25 @@ export function renderOxfordStudio(ui) {
   }
 
   return `
-    <div class="oxford-header-bar">
-      <div>
-        <h2 style="margin:0;font-size:1.25rem;font-weight:700;color:var(--ink-primary);">Oxford 3000 Kelime Stüdyosu</h2>
-        <p class="text-xs text-muted" style="margin:3px 0 0;">
-          Toplam ${allWords.length} temel İngilizce kelime · Öğrenilen: <strong>${stats.mastered}</strong> · Tekrarda: <strong>${stats.review}</strong>
-        </p>
+    <div class="study-control-bar">
+      <div class="mode-tabs mode-tabs-3" role="tablist">
+        <button type="button" class="mode-tab ${ox.mode === 'flashcard' ? 'is-active' : ''}" data-oxford-mode="flashcard">Kart</button>
+        <button type="button" class="mode-tab ${ox.mode === 'quiz' ? 'is-active' : ''}" data-oxford-mode="quiz">Test</button>
+        <button type="button" class="mode-tab ${ox.mode === 'list' ? 'is-active' : ''}" data-oxford-mode="list">Liste</button>
       </div>
-      <div class="mode-tabs" role="tablist">
-        <button type="button" class="mode-tab ${ox.mode === 'flashcard' ? 'is-active' : ''}" data-oxford-mode="flashcard">${icons.layers(14)} Kelime Kartı</button>
-        <button type="button" class="mode-tab ${ox.mode === 'quiz' ? 'is-active' : ''}" data-oxford-mode="quiz">${icons.check(14)} Alıştırma</button>
-        <button type="button" class="mode-tab ${ox.mode === 'list' ? 'is-active' : ''}" data-oxford-mode="list">${icons.list(14)} Tüm Liste</button>
-      </div>
-    </div>
 
-    <div class="pill-filters" style="margin-bottom:16px;">
-      <button type="button" class="pill-filter ${ox.levelFilter === 'all' ? 'is-active' : ''}" data-oxford-level="all">Tümü (${allWords.length})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'A1' ? 'is-active' : ''}" data-oxford-level="A1">A1 (${levelCounts.A1})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'A2' ? 'is-active' : ''}" data-oxford-level="A2">A2 (${levelCounts.A2})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'B1' ? 'is-active' : ''}" data-oxford-level="B1">B1 (${levelCounts.B1})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'B2' ? 'is-active' : ''}" data-oxford-level="B2">B2 (${levelCounts.B2})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'review' ? 'is-active' : ''}" data-oxford-level="review">Tekrar (${stats.review})</button>
-      <button type="button" class="pill-filter ${ox.levelFilter === 'mastered' ? 'is-active' : ''}" data-oxford-level="mastered">Öğrendiklerim (${stats.mastered})</button>
+      <div class="study-filter-row">
+        <select class="select study-filter-select" data-oxford-level-select aria-label="Seviye filtresi">
+          <option value="all" ${ox.levelFilter === 'all' ? 'selected' : ''}>Tümü (${allWords.length})</option>
+          <option value="A1" ${ox.levelFilter === 'A1' ? 'selected' : ''}>Seviye A1 (${levelCounts.A1})</option>
+          <option value="A2" ${ox.levelFilter === 'A2' ? 'selected' : ''}>Seviye A2 (${levelCounts.A2})</option>
+          <option value="B1" ${ox.levelFilter === 'B1' ? 'selected' : ''}>Seviye B1 (${levelCounts.B1})</option>
+          <option value="B2" ${ox.levelFilter === 'B2' ? 'selected' : ''}>Seviye B2 (${levelCounts.B2})</option>
+          <option value="review" ${ox.levelFilter === 'review' ? 'selected' : ''}>Tekrar (${stats.review})</option>
+          <option value="mastered" ${ox.levelFilter === 'mastered' ? 'selected' : ''}>Öğrendiklerim (${stats.mastered})</option>
+        </select>
+        <span class="badge badge-present tabular">${stats.mastered} öğrenildi</span>
+      </div>
     </div>
 
     ${stageHtml}

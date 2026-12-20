@@ -40,8 +40,27 @@ export function renderPlusMinusView({
 
   const netPositiveStudents = rows.filter((r) => r.net > 0).length;
   const netNegativeStudents = rows.filter((r) => r.net < 0).length;
+  const threeMinusRows = rows.filter((r) => r.hasThreeMinusAlert);
 
   return `
+    ${
+      threeMinusRows.length > 0
+        ? `
+      <div class="minus-alert-banner" role="alert">
+        <div class="minus-alert-icon">${icons.alert(18)}</div>
+        <div style="min-width:0;flex:1;">
+          <div class="minus-alert-title">3+ Eksi Bakiyesi Biriken Öğrenciler (${threeMinusRows.length})</div>
+          <div class="minus-alert-sub">
+            ${threeMinusRows
+              .map((r) => `<strong>${escapeHTML(store.getStudentDisplayName(r.student))}</strong> (${r.minusAlertCount} eksi)`)
+              .join(' · ')}
+          </div>
+        </div>
+      </div>
+    `
+        : ''
+    }
+
     <div class="view-toolbar">
       <div class="toolbar-group">
         ${
@@ -88,7 +107,7 @@ export function renderPlusMinusView({
       </div>
 
       <div class="table-wrap">
-        <table class="ledger-table">
+        <table class="ledger-table responsive-table">
           <thead>
             <tr>
               <th style="width:66px;">No</th>
@@ -104,24 +123,27 @@ export function renderPlusMinusView({
               rows.length === 0
                 ? `<tr><td colspan="6" class="empty-state">Aramanızla eşleşen öğrenci bulunamadı.</td></tr>`
                 : rows
-                    .map(({ student, entries, plus, minus, cancelledPairs, net, activeType, activeCount }) => {
+                    .map(({ student, entries, plus, minus, cancelledPairs, net, activeType, activeCount, hasThreeMinusAlert, minusAlertCount }) => {
                       const displayName = store.getStudentDisplayName(student);
                       const isExpanded = expandedStudentId === student.id;
                       const netClass = net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero';
                       const netText = net > 0 ? `+${net}` : String(net);
                       const visiblePips = Math.min(activeCount, 8);
                       const overflowPips = Math.max(0, activeCount - 8);
+                      const alertPill = hasThreeMinusAlert
+                        ? `<span class="status-badge absent" style="margin-left:6px;font-size:0.68rem;padding:2px 8px;">${minusAlertCount} Eksi Birikti</span>`
+                        : '';
 
                       return `
                         <tr>
-                          <td class="tabular" style="color:var(--ink-muted);font-weight:600;">${escapeHTML(student.number)}</td>
-                          <td>
+                          <td data-label="No" class="tabular" style="color:var(--ink-muted);font-weight:600;">${escapeHTML(student.number)}</td>
+                          <td data-label="Öğrenci">
                             ${
                               isStudentDelegate
                                 ? `<div style="display:flex;align-items:center;gap:10px;">
                                     <span class="avatar-chip" style="${store.getAvatarStyle(student)}">${escapeHTML(getInitials(displayName))}</span>
                                     <span>
-                                      <span class="student-name">${escapeHTML(displayName)}</span>
+                                      <span class="student-name">${escapeHTML(displayName)}${alertPill}</span>
                                       <span class="student-num tabular">${
                                         cancelledPairs > 0
                                           ? `${cancelledPairs} çift artı/eksi birbirini götürdü`
@@ -134,7 +156,7 @@ export function renderPlusMinusView({
                                 : `<button class="student-cell-btn" data-open-student="${student.id}">
                                     <span class="avatar-chip" style="${store.getAvatarStyle(student)}">${escapeHTML(getInitials(displayName))}</span>
                                     <span>
-                                      <span class="student-name">${escapeHTML(displayName)}</span>
+                                      <span class="student-name">${escapeHTML(displayName)}${alertPill}</span>
                                       <span class="student-num tabular">${
                                         cancelledPairs > 0
                                           ? `${cancelledPairs} çift artı/eksi birbirini götürdü`

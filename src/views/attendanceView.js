@@ -1,7 +1,7 @@
 import { store, formatDateTR, formatShortDateTR, getInitials, escapeHTML } from '../store.js';
 import { icons } from '../icons.js';
 import { renderQrSvg } from '../security/qrSvg.js';
-import { WINDOW_SECONDS, buildAttendanceQrUrl } from '../security/attendanceCrypto.js';
+import { WINDOW_SECONDS, buildAttendanceQrUrl, formatCountdownMMSS } from '../security/attendanceCrypto.js';
 
 const STATUS_META = {
   present: { label: 'Geldi', short: 'G' },
@@ -66,11 +66,11 @@ export function renderAttendanceView({ searchQuery = '', attMode = 'daily', live
       <div class="toolbar-group">
         ${
           !activeSession
-            ? `<button class="btn btn-primary btn-sm" data-start-live-att="rolling15">
-                ${icons.qr(15)} Tahtaya Yansıt (25 sn QR)
+            ? `<button class="btn btn-primary btn-sm" data-start-live-att="quick60">
+                ${icons.qr(15)} QR Yoklama Başlat (1 dk)
               </button>`
             : `<button class="btn btn-secondary btn-sm" data-close-live-att="keep">
-                ${icons.x(15)} Canlı QR’ı Kapat
+                ${icons.x(15)} QR’ı Kapat
               </button>`
         }
         ${
@@ -99,91 +99,76 @@ function renderLiveQrBoard(session, liveQr) {
   const totalInGroup = store.getClassStudents(session.classId).length;
   const code6 = liveQr?.code6 || '000000';
   const secLeft = liveQr?.secondsLeft ?? WINDOW_SECONDS;
+  const pctLeft = Math.max(0, Math.min(100, Math.round((secLeft / WINDOW_SECONDS) * 100)));
   const formattedCode = `${code6.slice(0, 3)} ${code6.slice(3)}`;
   const qrUrl = buildAttendanceQrUrl(session.id, code6);
-  const qrSvg = renderQrSvg(qrUrl, { sizePx: 210, fg: '#091529', bg: '#FFFFFF' });
-  const r = 24;
-  const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - secLeft / WINDOW_SECONDS);
+  const qrSvg = renderQrSvg(qrUrl, { sizePx: 220, fg: '#16243A', bg: '#FFFFFF' });
 
   return `
-    <section class="live-qr-board" aria-label="Tahta canlı QR yoklama ekranı">
-      ${icons.motifRings()}
-      <div class="live-qr-left">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <span class="stage-group-tag">${escapeHTML(grp?.name || session.classId)} · Canlı Yoklama</span>
-          <span class="live-pulse-badge"><span class="live-dot"></span> ${
-            session.mode === 'quick15' ? '25 sn Hızlı Kapanış' : '25 sn Dönen Güvenli Kod'
-          }</span>
+    <section class="simple-qr-board" aria-label="Canlı QR yoklama ekranı">
+      <div class="simple-qr-card-left">
+        <div class="qr-frame-clean" data-live-qr-frame>
+          ${qrSvg}
         </div>
-
-        <h2 style="margin:0;font-size:1.38rem;font-weight:700;color:#FFFFFF;letter-spacing:-0.02em;">
-          Kamerayla QR’ı Okut veya 6 Haneli Kodu Gir
-        </h2>
-        <p style="margin:5px 0 18px;font-size:var(--text-xs);color:#B7CCE6;max-width:48ch;">
-          QR her açıldığında sıfırdan 25 saniye sayar, her 25 saniyede bir yenilenir ve her cihaz aynı derste yalnızca 1 öğrenci için kullanılabilir.
-        </p>
-
-        <div class="live-qr-code-strip">
-          <div>
-            <div style="font-size:0.72rem;color:#A9C0DE;margin-bottom:2px;">Anlık 6 Haneli Kod</div>
-            <div class="live-code-digits tabular" data-live-code-display>${escapeHTML(formattedCode)}</div>
-          </div>
-
-          <div class="countdown-pill" title="Kod yenilenme süresi">
-            <svg width="58" height="58" viewBox="0 0 58 58" aria-hidden="true">
-              <circle cx="29" cy="29" r="${r}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="4.5"/>
-              <circle cx="29" cy="29" r="${r}" fill="none" stroke="#F3D185" stroke-width="4.5" stroke-linecap="round"
-                stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
-                style="transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 280ms linear;"
-              />
-              <text x="29" y="34" text-anchor="middle" fill="#FFFFFF" font-family="Poppins,sans-serif" font-size="14" font-weight="700" class="tabular">${secLeft}s</text>
-            </svg>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
-          <button type="button" class="btn-stage-reveal" data-close-live-att="mark-absent">
-            Yoklamayı Kapat (Kalanlar Gelmedi)
-          </button>
-          <button type="button" class="btn-stage-again" data-close-live-att="keep">
-            Sadece Kapat
-          </button>
-          ${
-            session.mode === 'rolling15'
-              ? `<button type="button" class="btn-stage-again" data-start-live-att="quick15" title="25 saniye sonra otomatik kapanır">
-                  25 sn Tek Atım Başlat
-                </button>`
-              : ''
-          }
+        <div class="simple-qr-code-box">
+          <span class="simple-qr-code-label">6 Haneli Kod</span>
+          <span class="simple-qr-code-val tabular" data-live-code-display>${escapeHTML(formattedCode)}</span>
         </div>
       </div>
 
-      <div class="live-qr-right">
-        <div class="qr-frame" data-live-qr-frame>
-          ${qrSvg}
+      <div class="simple-qr-card-right">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="live-pulse-badge"><span class="live-dot"></span> Yoklama Açık</span>
+            <span class="group-tag">${escapeHTML(grp?.name || session.classId)}</span>
+          </div>
+          <span class="simple-qr-timer tabular" data-live-timer-text>${formatCountdownMMSS(secLeft)}</span>
         </div>
-        <div class="live-feed-box">
+
+        <h2 style="margin:10px 0 4px;font-size:1.22rem;font-weight:700;color:var(--ink-primary);">
+          Öğrenciler QR kodu okutsun veya 6 haneli kodu girsin
+        </h2>
+        <p class="text-xs text-muted" style="margin:0;">
+          Süre 1 dakikadır; bitince yoklama kendiliğinden kapanır.
+        </p>
+
+        <div class="qr-timer-track" aria-label="Kalan yoklama süresi">
+          <div class="qr-timer-fill" data-live-timer-bar style="width:${pctLeft}%;"></div>
+        </div>
+
+        <div class="simple-qr-feed">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="font-size:var(--text-xs);font-weight:600;color:#DCE8F7;">Canlı Onaylar</span>
-            <span class="stage-counter">${session.checkIns.length} / ${totalInGroup} kişi</span>
+            <span class="text-xs" style="font-weight:700;color:var(--ink-primary);">Onaylayanlar</span>
+            <span class="badge badge-present tabular">${session.checkIns.length} / ${totalInGroup} kişi</span>
           </div>
           ${
             session.checkIns.length === 0
-              ? `<div style="font-size:0.74rem;color:#9FB6D4;">Öğrenciler okuttukça isimleri anlık burada görünür...</div>`
-              : `<div style="display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto;">
+              ? `<div class="text-xs text-muted">Öğrenciler okuttukça isimleri anlık burada görünür...</div>`
+              : `<div class="simple-qr-feed-list">
                   ${session.checkIns
                     .map(
                       (c) => `
-                    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#E8F1FC;">
+                    <div class="simple-qr-feed-row">
                       <span>${escapeHTML(c.studentName)}</span>
-                      <span class="tabular" style="color:#4CD49E;font-weight:600;">${escapeHTML(c.time)}</span>
+                      <span class="tabular" style="color:var(--present);font-weight:600;">${escapeHTML(c.time)}</span>
                     </div>
                   `
                     )
                     .join('')}
                 </div>`
           }
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" class="btn btn-primary btn-sm" data-close-live-att="mark-absent">
+            ${icons.check(15)} Bitir & Gelmeyenleri İşaretle
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-start-live-att="quick60">
+            ${icons.refresh(14)} Süreyi Yenile (+1 dk)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-live-att="keep">
+            Kapat
+          </button>
         </div>
       </div>
     </section>
