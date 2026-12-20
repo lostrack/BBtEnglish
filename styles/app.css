@@ -4417,3 +4417,189 @@
     border-radius: 22px;
   }
 }
+
+
+/* ==========================================================================
+   BBT English v9 — Simplified Visual Teacher Tracking & Management Cards
+   ========================================================================== */
+
+.badge-absent {
+  background: var(--absent-bg);
+  border-color: var(--absent-border);
+  color: var(--absent);
+}
+
+.t-group-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.t-action-tile.is-primary {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #FFFFFF;
+}
+
+.t-action-tile.is-primary .study-tile-icon {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+
+.t-action-tile.is-primary .study-tile-title,
+.t-action-tile.is-primary .study-tile-count {
+  color: #FFFFFF;
+}
+
+.t-action-tile.is-primary .study-tile-sub {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+[data-theme="dark"] .t-action-tile.is-primary {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #161412;
+}
+
+[data-theme="dark"] .t-action-tile.is-primary .study-tile-icon {
+  background: rgba(22, 20, 18, 0.14);
+  border-color: rgba(22, 20, 18, 0.2);
+  color: #161412;
+}
+
+[data-theme="dark"] .t-action-tile.is-primary .study-tile-title,
+[data-theme="dark"] .t-action-tile.is-primary .study-tile-count,
+[data-theme="dark"] .t-action-tile.is-primary .study-tile-sub {
+  color: #161412;
+}
+
+.study-tile-count.is-alert {
+  color: var(--absent);
+}
+
+.t-student-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.t-student-card,
+.t-manage-card,
+.t-mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--ink-primary);
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.t-student-card {
+  width: 100%;
+  cursor: pointer;
+}
+
+.t-student-card:hover,
+.t-manage-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brass);
+  box-shadow: var(--shadow-xs);
+}
+
+.t-student-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.t-student-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-student-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-chevron {
+  color: var(--ink-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.t-metric-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.t-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-metric-pill.tone-present {
+  background: var(--present-bg);
+  border-color: var(--present-border);
+  color: var(--present);
+}
+
+.t-metric-pill.tone-late {
+  background: var(--late-bg);
+  border-color: var(--late-border);
+  color: var(--late);
+}
+
+.t-metric-pill.tone-absent {
+  background: var(--absent-bg);
+  border-color: var(--absent-border);
+  color: var(--absent);
+}
+
+.t-manage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1120px) {
+  .t-student-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .t-student-grid {
+    grid-template-columns: 1fr;
+  }
+}
