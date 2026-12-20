@@ -176,7 +176,7 @@ const toastRoot = document.getElementById('toast-root');
 function showToast(message) {
   const el = document.createElement('div');
   el.className = 'toast';
-  el.textContent = message;
+  el.innerHTML = `<img src="./assets/notify-avatar.jpg" alt="" class="toast-avatar" /><span>${escapeHTML(message)}</span>`;
   toastRoot.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
