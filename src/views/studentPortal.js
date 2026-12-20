@@ -346,8 +346,8 @@ function renderLiveCheckinCard({ session, alreadyCheckedIn, checkinMsg, checkinC
   `;
 }
 
-// 2. STUDENT PROFILE EDITOR ("Profilim")
-export function renderStudentProfileView(studentId) {
+// 2. STUDENT PROFILE EDITOR ("Profilim") + Password Change
+export function renderStudentProfileView(studentId, { pwdMsg = null } = {}) {
   const student = store.getStudentById(studentId);
   if (!student) return '';
   const displayName = store.getStudentDisplayName(student);
@@ -438,6 +438,57 @@ export function renderStudentProfileView(studentId) {
                 ${student.canManagePlusMinus ? 'Yetkili Öğrenci' : 'Standart Üye'}
               </span>
             </div>
+          </div>
+
+          <div style="margin-top:4px;padding-top:16px;border-top:1.5px solid var(--border);">
+            <h3 style="margin:0 0 4px;font-size:0.96rem;font-weight:700;color:var(--ink-primary);">Giriş Şifremi Değiştir</h3>
+            <p class="text-xs text-muted" style="margin:0 0 12px;">
+              4–6 haneli yeni bir rakam şifresi belirleyebilirsin.
+            </p>
+            <form data-student-password-form style="display:flex;flex-direction:column;gap:10px;">
+              <div class="form-row">
+                <div>
+                  <label class="field-label" for="new-code-1">Yeni Şifre</label>
+                  <input
+                    id="new-code-1"
+                    name="newCode"
+                    type="password"
+                    inputmode="numeric"
+                    minlength="4"
+                    maxlength="6"
+                    pattern="[0-9]{4,6}"
+                    class="text-input tabular"
+                    placeholder="4–6 rakam"
+                    required
+                  />
+                </div>
+                <div>
+                  <label class="field-label" for="new-code-2">Yeni Şifre (Tekrar)</label>
+                  <input
+                    id="new-code-2"
+                    name="confirmCode"
+                    type="password"
+                    inputmode="numeric"
+                    minlength="4"
+                    maxlength="6"
+                    pattern="[0-9]{4,6}"
+                    class="text-input tabular"
+                    placeholder="Tekrar yaz"
+                    required
+                  />
+                </div>
+              </div>
+              ${
+                pwdMsg
+                  ? `<div style="font-size:var(--text-xs);font-weight:600;color:${
+                      pwdMsg.ok ? 'var(--present)' : 'var(--absent)'
+                    };">${escapeHTML(pwdMsg.text)}</div>`
+                  : ''
+              }
+              <div style="display:flex;justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary btn-sm">Şifremi Güncelle</button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
