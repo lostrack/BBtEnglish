@@ -1,20 +1,12 @@
 import { store, formatShortDateTR, formatDaysRemainingTR, getInitials, escapeHTML } from '../store.js';
-import { VERB_GROUPS, IRREGULAR_VERBS } from '../data/verbs.js';
 import { icons } from '../icons.js';
 import { getDateOffset } from '../data/seed.js';
 
-function getTone(pct) {
-  if (pct >= 80) return 'high';
-  if (pct >= 55) return 'mid';
-  if (pct >= 35) return 'low';
-  return 'critical';
-}
-
 const MISSION_TYPE_LABELS = {
   'irregular-verbs': 'Irregular Verbs',
-  vocabulary: 'Kelime Çalışması',
+  vocabulary: 'Kelime',
   reading: 'Okuma / Konuşma',
-  listening: 'Dinleme / Video',
+  listening: 'Dinleme',
   homework: 'Genel Görev',
 };
 
@@ -31,32 +23,30 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
       )
     : allStudents;
 
-  const groupAverages = store.getClassVerbGroupAverages(activeClass.id);
-
   return `
-    <div class="panel">
-      <div class="panel-header">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
         <div>
-          <h2 class="panel-title">${escapeHTML(activeClass.name)} · Görevler & Çalışma Konuları</h2>
-          <p class="panel-subtitle">Verdiğiniz görevler öğrencilerin Ana Sayfasında ve Çalışma Konuları sekmesinde anında görünür</p>
+          <h2 class="card-title">${escapeHTML(activeClass.name)} · Görevler (${missions.length})</h2>
+          <p class="card-subtitle">Verdiğiniz görevler öğrencilerin Ana Sayfasında anında görünür</p>
         </div>
-        <button class="btn btn-primary btn-sm" data-toggle-new-mission>
-          ${showNewMission ? `${icons.x(15)} Kapat` : `${icons.plus(15)} Yeni Görev Ver`}
+        <button type="button" class="btn btn-primary btn-sm" data-toggle-new-mission>
+          ${showNewMission ? `${icons.x(15)} Kapat` : `${icons.plus(15)} Yeni Görev`}
         </button>
       </div>
 
       ${
         showNewMission
           ? `
-        <form class="inline-composer" data-new-mission-form>
-          <div class="form-grid">
-            <div>
+        <form style="padding:14px;margin-bottom:16px;border-radius:16px;background:var(--surface-subtle);border:1px solid var(--border);" data-new-mission-form>
+          <div class="form-row">
+            <div class="field">
               <label class="field-label" for="m-title">Görev Başlığı</label>
-              <input id="m-title" name="title" class="text-input" required placeholder="Örn: Speaking · Haftanın Konusu" />
+              <input id="m-title" name="title" class="input" required placeholder="Örn: Haftanın 15 Fiili" />
             </div>
-            <div>
+            <div class="field">
               <label class="field-label" for="m-group">Hedef Grup</label>
-              <select id="m-group" name="classId" class="text-input">
+              <select id="m-group" name="classId" class="select">
                 <option value="${activeClass.id}">${escapeHTML(activeClass.name)}</option>
                 <option value="all">Tüm Gruplar</option>
                 ${store.state.classes
@@ -65,171 +55,117 @@ export function renderMissionsView({ searchQuery = '', showNewMission = false })
                   .join('')}
               </select>
             </div>
-            <div>
+            <div class="field">
               <label class="field-label" for="m-type">Tür</label>
-              <select id="m-type" name="type" class="text-input">
+              <select id="m-type" name="type" class="select">
                 <option value="reading">Okuma / Konuşma</option>
                 <option value="irregular-verbs">Irregular Verbs</option>
                 <option value="vocabulary">Kelime Çalışması</option>
-                <option value="listening">Dinleme / Video</option>
+                <option value="listening">Dinleme</option>
                 <option value="homework">Genel Görev</option>
               </select>
             </div>
-            <div>
+            <div class="field">
               <label class="field-label" for="m-due">Tarih</label>
-              <input id="m-due" name="dueDate" type="date" class="text-input" value="${escapeHTML(getDateOffset(-5))}" />
+              <input id="m-due" name="dueDate" type="date" class="input" value="${escapeHTML(getDateOffset(-5))}" />
             </div>
           </div>
-          <div style="margin-bottom:12px;">
-            <label class="field-label" for="m-desc">Açıklama / Yönerge</label>
-            <textarea id="m-desc" name="description" class="text-input" rows="2" placeholder="Öğrencilerin nasıl hazırlanacağını kısaca yazın..."></textarea>
+          <div class="field">
+            <label class="field-label" for="m-desc">Kısa Açıklama</label>
+            <textarea id="m-desc" name="description" class="textarea" rows="2" placeholder="Öğrencilerin nasıl hazırlanacağını yazın..."></textarea>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;">
             <button type="button" class="btn btn-secondary btn-sm" data-toggle-new-mission>Vazgeç</button>
-            <button type="submit" class="btn btn-primary btn-sm">Görevi Yayınla</button>
+            <button type="submit" class="btn btn-primary btn-sm">Yayınla</button>
           </div>
         </form>
       `
           : ''
       }
 
-      <div class="panel-body-flush">
-        ${
-          missions.length === 0
-            ? `<div class="empty-state">
-                <p class="empty-state-title">Bu grup için görev yok</p>
-                <p class="empty-state-desc">"Yeni Görev Ver" düğmesiyle öğrencilere hemen bir çalışma tanımlayabilirsiniz.</p>
-              </div>`
-            : `<div class="list-rows">
-                ${missions
-                  .map((m) => {
-                    const isVerb = m.type === 'irregular-verbs';
-                    const targetLabel =
-                      m.classId === 'all' ? 'Tüm Gruplar' : store.getClassById(m.classId)?.name || m.classId;
-                    const readyCount = isVerb
-                      ? allStudents.filter((s) => store.getStudentVerbStats(s.id).percent >= 70).length
-                      : allStudents.filter((s) => Boolean(s.studiedMissions?.[m.id])).length;
-                    return `
-                      <div class="list-row">
-                        <div class="list-row-main" style="flex:1;">
-                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span class="list-row-title">${escapeHTML(m.title)}</span>
-                            <span class="status-badge navy">${escapeHTML(MISSION_TYPE_LABELS[m.type] || m.type)}</span>
+      ${
+        missions.length === 0
+          ? `<div class="empty-state" style="padding:24px 12px;">
+              <p class="empty-state-title">Aktif görev yok</p>
+              <p class="empty-state-desc">“Yeni Görev” butonuyla öğrencilere hemen ödev tanımlayabilirsiniz.</p>
+            </div>`
+          : `<div class="mobile-study-list">
+              ${missions
+                .map((m) => {
+                  const isVerb = m.type === 'irregular-verbs';
+                  const targetLabel =
+                    m.classId === 'all' ? 'Tüm Gruplar' : store.getClassById(m.classId)?.name || m.classId;
+                  const readyCount = isVerb
+                    ? allStudents.filter((s) => store.getStudentVerbStats(s.id).percent >= 70).length
+                    : allStudents.filter((s) => Boolean(s.studiedMissions?.[m.id])).length;
+                  return `
+                    <article class="t-mission-card">
+                      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                        <div style="min-width:0;">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                            <span class="badge badge-excused">${escapeHTML(MISSION_TYPE_LABELS[m.type] || m.type)}</span>
                             <span class="group-tag">${escapeHTML(targetLabel)}</span>
                           </div>
-                          <div class="list-row-sub">${escapeHTML(m.description || '')} · ${formatShortDateTR(m.dueDate)} (${formatDaysRemainingTR(m.dueDate)})</div>
+                          <div style="font-weight:700;color:var(--ink-primary);font-size:0.94rem;">${escapeHTML(m.title)}</div>
                         </div>
-                        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                          <span class="status-badge present tabular">
-                            ${readyCount}/${allStudents.length} ${isVerb ? 'pekiştirdi' : 'hazır'}
-                          </span>
-                          <button type="button" class="btn btn-ghost btn-sm" data-delete-mission="${m.id}" title="Görevi sil">
-                            ${icons.trash(14)}
-                          </button>
-                        </div>
+                        <button type="button" class="icon-btn" style="width:32px;height:32px;" data-delete-mission="${m.id}" title="Görevi sil" aria-label="Görevi sil">
+                          ${icons.trash(14)}
+                        </button>
                       </div>
-                    `;
-                  })
-                  .join('')}
-              </div>`
-        }
-      </div>
+                      ${m.description ? `<p class="text-xs text-muted" style="margin:6px 0 0;line-height:1.48;">${escapeHTML(m.description)}</p>` : ''}
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:0.74rem;">
+                        <span class="text-muted">${formatShortDateTR(m.dueDate)} · ${formatDaysRemainingTR(m.dueDate)}</span>
+                        <span class="badge badge-present tabular">${readyCount}/${allStudents.length} hazır</span>
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')}
+            </div>`
+      }
     </div>
 
-    <div class="panel">
-      <div class="panel-header">
+    <div class="card">
+      <div class="card-header">
         <div>
-          <h2 class="panel-title">Irregular Verbs Takip Matrisi · ${escapeHTML(activeClass.name)}</h2>
-          <p class="panel-subtitle">Toplam ${IRREGULAR_VERBS.length} düzensiz fiil üzerinden öğrencilerin çalışma durumu</p>
-        </div>
-        <div class="toolbar-group">
-          ${groupAverages
-            .map(
-              (g) => `<span class="status-badge navy tabular">${escapeHTML(g.shortName)}: %${g.average}</span>`
-            )
-            .join('')}
+          <h2 class="card-title">Çalışma İlerleme Özeti · ${escapeHTML(activeClass.name)}</h2>
+          <p class="card-subtitle">Öğrencilerin Irregular Verbs, Oxford 3000 ve XP durumu</p>
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table class="ledger-table">
-          <thead>
-            <tr>
-              <th>Öğrenci</th>
-              <th>Genel</th>
-              ${VERB_GROUPS.map((g) => `<th style="text-align:center;">${escapeHTML(g.shortName)}</th>`).join('')}
-              <th>Tekrar Gerekenler</th>
-              <th style="text-align:right;">Doğruluk</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              students.length === 0
-                ? `<tr><td colspan="8" class="empty-state">Aramanızla eşleşen öğrenci bulunamadı.</td></tr>`
-                : students
-                    .map((s) => {
-                      const displayName = store.getStudentDisplayName(s);
-                      const overall = store.getStudentVerbStats(s.id);
-                      const groupStats = VERB_GROUPS.map((g) => store.getStudentVerbStats(s.id, g.id));
-                      return `
-                        <tr>
-                          <td>
-                            <button class="student-cell-btn" data-open-student="${s.id}">
-                              <span class="avatar-chip" style="${store.getAvatarStyle(s)}">${escapeHTML(getInitials(displayName))}</span>
-                              <span>
-                                <span class="student-name">${escapeHTML(displayName)}</span>
-                                <span class="student-num tabular">${overall.mastered}/${overall.total} fiil</span>
-                              </span>
-                            </button>
-                          </td>
-                          <td style="min-width:135px;">
-                            <div class="progress-row">
-                              <div class="progress-track">
-                                <div class="progress-fill ${getTone(overall.percent)}" style="width:${overall.percent}%"></div>
-                              </div>
-                              <span class="progress-pct">%${overall.percent}</span>
-                            </div>
-                          </td>
-                          ${groupStats
-                            .map(
-                              (gs) => `
-                            <td style="text-align:center;">
-                              <span class="mastery-cell ${getTone(gs.percent)}">%${gs.percent}</span>
-                            </td>
-                          `
-                            )
-                            .join('')}
-                          <td>
-                            <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:210px;">
-                              ${
-                                overall.weakVerbs.length === 0
-                                  ? `<span style="font-size:var(--text-xs);color:var(--present);font-weight:600;">Zayıf fiil yok</span>`
-                                  : overall.weakVerbs
-                                      .slice(0, 3)
-                                      .map(
-                                        (w) => `
-                                      <span class="verb-tag weak" title="${escapeHTML(`${w.verb.v1} - ${w.verb.v2} - ${w.verb.v3}`)}">
-                                        ${escapeHTML(w.verb.v1)}
-                                      </span>
-                                    `
-                                      )
-                                      .join('')
-                              }
-                            </div>
-                          </td>
-                          <td style="text-align:right;">
-                            <span class="tabular" style="font-weight:700;color:var(--ink-primary);">
-                              ${overall.accuracy > 0 ? `%${overall.accuracy}` : '—'}
-                            </span>
-                          </td>
-                        </tr>
-                      `;
-                    })
-                    .join('')
-            }
-          </tbody>
-        </table>
-      </div>
+      ${
+        students.length === 0
+          ? `<div class="empty-state">Öğrenci bulunamadı.</div>`
+          : `<div class="t-student-grid">
+              ${students
+                .map((s) => {
+                  const displayName = store.getStudentDisplayName(s);
+                  const verbStats = store.getStudentVerbStats(s.id);
+                  const oxStats = store.getStudentOxfordStats(s.id);
+                  const xpInfo = store.getStudentXp(s.id);
+                  return `
+                    <button type="button" class="t-student-card" data-open-student="${s.id}">
+                      <div class="t-student-head">
+                        <span class="avatar-chip" style="${store.getAvatarStyle(s)}">${escapeHTML(getInitials(displayName))}</span>
+                        <div style="min-width:0;flex:1;text-align:left;">
+                          <div class="t-student-name">${escapeHTML(displayName)}</div>
+                          <div class="t-student-sub">${escapeHTML(xpInfo.rank.title)} · ${xpInfo.xp} XP</div>
+                        </div>
+                        <span class="badge badge-present tabular">%${verbStats.percent}</span>
+                      </div>
+                      <div class="xp-progress-track" style="margin-top:6px;">
+                        <div class="xp-progress-fill" style="width:${Math.max(4, verbStats.percent)}%;"></div>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--ink-muted);margin-top:6px;">
+                        <span>${icons.bookOpen(11)} ${verbStats.mastered}/${verbStats.total} fiil</span>
+                        <span>${icons.bookmark(11)} ${oxStats.mastered} Oxford</span>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>`
+      }
     </div>
   `;
 }

@@ -1,259 +1,190 @@
-import { store, formatDateTR, formatShortDateTR, getInitials, escapeHTML } from '../store.js';
-import { IRREGULAR_VERBS } from '../data/verbs.js';
+import { store, formatDateTR, getInitials, escapeHTML } from '../store.js';
 import { icons } from '../icons.js';
 import { getDateOffset } from '../data/seed.js';
 
-function getProgressTone(pct) {
-  if (pct >= 80) return 'high';
-  if (pct >= 55) return 'mid';
-  if (pct >= 35) return 'low';
-  return 'critical';
-}
-
-export function renderTeacherOverview({ searchQuery = '' }) {
+export function renderTeacherOverview({ searchQuery = '', teacherFilter = 'all' }) {
   const activeClass = store.getActiveClass();
   const students = store.getClassStudents(activeClass.id);
   const today = getDateOffset(0);
   const todayAtt = store.getAttendanceForDate(activeClass.id, today);
 
-  let presentCount = 0;
-  let absentCount = 0;
-  let lateCount = 0;
-  let excusedCount = 0;
+  let presentToday = 0;
+  let markedToday = 0;
   students.forEach((s) => {
     const st = todayAtt[s.id]?.status;
-    if (st === 'present') presentCount++;
-    else if (st === 'absent') absentCount++;
-    else if (st === 'late') lateCount++;
-    else if (st === 'excused') excusedCount++;
+    if (st) markedToday++;
+    if (st === 'present' || st === 'late') presentToday++;
   });
-  const markedToday = presentCount + absentCount + lateCount + excusedCount;
 
-  const avgVerbPct = students.length
-    ? Math.round(students.reduce((sum, s) => sum + store.getStudentVerbStats(s.id).percent, 0) / students.length)
-    : 0;
+  const enriched = students.map((s) => {
+    const att = store.getStudentAttendanceStats(s.id, activeClass.id);
+    const pm = store.getStudentPlusMinus(s.id);
+    const verbStats = store.getStudentVerbStats(s.id);
+    const oxStats = store.getStudentOxfordStats(s.id);
+    const xpInfo = store.getStudentXp(s.id);
+    const attToday = todayAtt[s.id]?.status || null;
+    const needsAttention = attToday === 'absent' || pm.hasThreeMinusAlert || att.rate < 75;
+    return { student: s, att, pm, verbStats, oxStats, xpInfo, attToday, needsAttention };
+  });
 
-  const groupNetTotal = students.reduce((sum, s) => sum + store.getStudentPlusMinus(s.id).net, 0);
-  const multiGroupCount = students.filter((s) => (s.groupIds?.length || 0) > 1).length;
-  const delegatesCount = students.filter((s) => s.canManagePlusMinus).length;
-
-  const groupAverages = store.getClassVerbGroupAverages(activeClass.id);
-  const recentAnnouncements = store.getAnnouncements(activeClass.id).slice(0, 2);
+  const minus3Count = enriched.filter((e) => e.pm.hasThreeMinusAlert).length;
+  const attentionCount = enriched.filter((e) => e.needsAttention).length;
+  const missionsCount = store.getClassMissions(activeClass.id).length;
 
   const q = searchQuery.trim().toLocaleLowerCase('tr');
-  const attentionList = students
-    .map((s) => {
-      const verbStats = store.getStudentVerbStats(s.id);
-      const pm = store.getStudentPlusMinus(s.id);
-      const attToday = todayAtt[s.id]?.status;
-      const otherHits = store.getOtherGroupAttendanceOnDate(s.id, activeClass.id, today);
-      const attendedElsewhere = otherHits.some((h) => h.status === 'present' || h.status === 'late');
+  let visible = enriched.filter(
+    (e) =>
+      !q ||
+      store.getStudentDisplayName(e.student).toLocaleLowerCase('tr').includes(q) ||
+      String(e.student.number).includes(q)
+  );
 
-      const reasons = [];
-      if (attToday === 'absent' && !attendedElsewhere) reasons.push('Bugün gelmedi');
-      if (verbStats.percent < 50) reasons.push(`Irregular Verbs %${verbStats.percent}`);
-      if (pm.net <= -2) reasons.push(`Artı/Eksi ${pm.net}`);
-      return { student: s, verbStats, pm, reasons };
-    })
-    .filter((item) => item.reasons.length > 0)
-    .filter((item) => !q || store.getStudentDisplayName(item.student).toLocaleLowerCase('tr').includes(q))
-    .sort((a, b) => a.verbStats.percent - b.verbStats.percent);
-
-  const missions = store.getClassMissions(activeClass.id);
+  if (teacherFilter === 'attention') {
+    visible = visible.filter((e) => e.needsAttention);
+  } else if (teacherFilter === 'minus3') {
+    visible = visible.filter((e) => e.pm.hasThreeMinusAlert);
+  } else if (teacherFilter === 'top') {
+    visible = [...visible].sort((a, b) => b.xpInfo.xp - a.xpInfo.xp);
+  }
 
   return `
-    <section class="ledger-strip" aria-label="Grup özeti">
-      <div class="ledger-cell">
-        <span class="ledger-label">Yoklama · ${escapeHTML(activeClass.name)}</span>
-        <span class="ledger-value">${markedToday > 0 ? `${presentCount + lateCount}/${students.length}` : 'Alınmadı'}</span>
-        <span class="ledger-note">${
-          markedToday > 0
-            ? `${presentCount} geldi · ${lateCount} geç · ${absentCount} gelmedi`
-            : 'Tahta QR ile 1 dk’da alın'
-        }</span>
+    <div class="t-group-pills" role="group" aria-label="Grup seçimi">
+      ${store.state.classes
+        .map((c) => {
+          const cnt = store.getClassStudents(c.id).length;
+          return `
+            <button type="button" class="pill-filter ${c.id === activeClass.id ? 'is-active' : ''}" data-select-class="${c.id}">
+              ${escapeHTML(c.name)} <span style="opacity:0.75;">(${cnt})</span>
+            </button>
+          `;
+        })
+        .join('')}
+      <span class="text-xs text-muted" style="margin-left:auto;">${escapeHTML(activeClass.schedule)} · ${escapeHTML(formatDateTR(today))}</span>
+    </div>
+
+    ${
+      minus3Count > 0
+        ? `
+      <div class="minus-alert-banner" role="alert">
+        <div class="minus-alert-icon">${icons.alert(18)}</div>
+        <div style="min-width:0;flex:1;">
+          <div class="minus-alert-title">${minus3Count} öğrencide 3+ eksi bakiyesi birikti</div>
+          <div class="minus-alert-sub">
+            ${enriched
+              .filter((e) => e.pm.hasThreeMinusAlert)
+              .map((e) => `<strong>${escapeHTML(store.getStudentDisplayName(e.student))}</strong> (−${e.pm.minusAlertCount})`)
+              .join(' · ')}
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" data-nav="plus-minus">Listeyi Aç</button>
       </div>
-      <div class="ledger-cell">
-        <span class="ledger-label">Irregular Verbs Ortalaması</span>
-        <span class="ledger-value">%${avgVerbPct}</span>
-        <span class="ledger-note">${IRREGULAR_VERBS.length} fiil üzerinden grup ortalaması</span>
-      </div>
-      <div class="ledger-cell">
-        <span class="ledger-label">Grup Net Artı / Eksi</span>
-        <span class="ledger-value">${groupNetTotal > 0 ? `+${groupNetTotal}` : groupNetTotal}</span>
-        <span class="ledger-note">${delegatesCount} yetkili öğrenci (Artı/Eksi + Geç)</span>
-      </div>
-      <div class="ledger-cell">
-        <span class="ledger-label">Grup Mevcudu</span>
-        <span class="ledger-value">${students.length} kişi</span>
-        <span class="ledger-note">${multiGroupCount} öğrenci çoklu grup hakkına sahip</span>
-      </div>
+    `
+        : ''
+    }
+
+    <section class="study-grid-2x2" aria-label="Hızlı öğretmen işlemleri">
+      <button type="button" class="study-tile t-action-tile is-primary" data-quick-start-qr>
+        <div class="study-tile-top">
+          <span class="study-tile-icon">${icons.qr(20)}</span>
+          <span class="study-tile-count tabular">${markedToday > 0 ? `${presentToday}/${students.length}` : '1 dk'}</span>
+        </div>
+        <div class="study-tile-title">QR Yoklama Başlat</div>
+        <div class="study-tile-sub">${markedToday > 0 ? `Bugün ${presentToday} öğrenci geldi` : 'Tahtada 1 dk QR aç'}</div>
+      </button>
+
+      <button type="button" class="study-tile" data-nav="plus-minus">
+        <div class="study-tile-top">
+          <span class="study-tile-icon">${icons.plusMinus(20)}</span>
+          <span class="study-tile-count ${minus3Count > 0 ? 'is-alert' : ''}">${minus3Count > 0 ? `${minus3Count} uyarı` : '1-1'}</span>
+        </div>
+        <div class="study-tile-title">Artı / Eksi</div>
+        <div class="study-tile-sub">Hızlı artı-eksi işle & takip et</div>
+      </button>
+
+      <button type="button" class="study-tile" data-quick-new-mission>
+        <div class="study-tile-top">
+          <span class="study-tile-icon">${icons.missions(20)}</span>
+          <span class="study-tile-count tabular">${missionsCount} görev</span>
+        </div>
+        <div class="study-tile-title">Görev Ver</div>
+        <div class="study-tile-sub">Gruba yeni ödev / konu ekle</div>
+      </button>
+
+      <button type="button" class="study-tile" data-open-new-ann="1">
+        <div class="study-tile-top">
+          <span class="study-tile-icon">${icons.megaphone(20)}</span>
+          <span class="study-tile-count">Anlık</span>
+        </div>
+        <div class="study-tile-title">Duyuru Yayınla</div>
+        <div class="study-tile-sub">Üst şeride mesaj gönder</div>
+      </button>
     </section>
 
-    <div class="section-grid-2">
-      <div>
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Destek Gerektiren Öğrenciler</h2>
-              <p class="panel-subtitle">Bugün gelmeyen veya fiil tekrarında geride kalanlar</p>
-            </div>
-            <button class="btn btn-secondary btn-sm" data-nav="attendance">Yoklamaya Git</button>
-          </div>
-          <div class="panel-body-flush">
-            ${
-              attentionList.length === 0
-                ? `<div class="empty-state">
-                    <p class="empty-state-title">Grup düzenli ilerliyor</p>
-                    <p class="empty-state-desc">Acil takip gerektiren bir durum görünmüyor.</p>
-                  </div>`
-                : `<div class="list-rows">
-                    ${attentionList
-                      .map(({ student, verbStats, reasons }) => {
-                        const displayName = store.getStudentDisplayName(student);
-                        return `
-                          <div class="list-row">
-                            <button class="student-cell-btn" data-open-student="${student.id}">
-                              <span class="avatar-chip" style="${store.getAvatarStyle(student)}">${escapeHTML(getInitials(displayName))}</span>
-                              <span class="list-row-main">
-                                <span class="student-name">${escapeHTML(displayName)} <span class="student-num">No ${escapeHTML(student.number)}</span></span>
-                                <span class="list-row-sub">${escapeHTML(reasons.join(' · '))}</span>
-                              </span>
-                            </button>
-                            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                              ${verbStats.weakVerbs
-                                .slice(0, 2)
-                                .map((w) => `<span class="verb-tag weak">${escapeHTML(w.verb.v1)}</span>`)
-                                .join('')}
-                              <button class="btn btn-ghost btn-sm" data-open-student="${student.id}">Karne</button>
-                            </div>
-                          </div>
-                        `;
-                      })
-                      .join('')}
-                  </div>`
-            }
-          </div>
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">${escapeHTML(activeClass.name)} · Öğrenci Takibi (${visible.length})</h2>
+          <p class="card-subtitle">Detaylı karne, grup hakkı ve yetki için öğrenci kartına dokunun</p>
         </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Aktif Görevler</h2>
-              <p class="panel-subtitle">${escapeHTML(activeClass.name)} grubuna tanımlanan çalışmalar</p>
-            </div>
-            <button class="btn btn-primary btn-sm" data-quick-new-mission>${icons.plus(14)} Görev Ver</button>
-          </div>
-          <div class="panel-body-flush">
-            ${
-              missions.length === 0
-                ? `<div class="empty-state"><p class="empty-state-desc">Henüz görev tanımlanmadı.</p></div>`
-                : `<div class="list-rows">
-                    ${missions
-                      .map((m) => {
-                        const isVerb = m.type === 'irregular-verbs';
-                        const readyCount = isVerb
-                          ? students.filter((s) => store.getStudentVerbStats(s.id).percent >= 70).length
-                          : students.filter((s) => Boolean(s.studiedMissions?.[m.id])).length;
-                        return `
-                          <div class="list-row">
-                            <div class="list-row-main" style="flex:1;">
-                              <div class="list-row-title">${escapeHTML(m.title)}</div>
-                              <div class="list-row-sub">Tarih: ${formatShortDateTR(m.dueDate)}</div>
-                            </div>
-                            <span class="status-badge navy tabular">
-                              ${readyCount}/${students.length} ${isVerb ? 'pekiştirdi' : 'hazır'}
-                            </span>
-                          </div>
-                        `;
-                      })
-                      .join('')}
-                  </div>`
-            }
-          </div>
+        <div class="mode-tabs mode-tabs-4" role="tablist">
+          <button type="button" class="mode-tab ${teacherFilter === 'all' ? 'is-active' : ''}" data-teacher-filter="all">Tümü</button>
+          <button type="button" class="mode-tab ${teacherFilter === 'attention' ? 'is-active' : ''}" data-teacher-filter="attention">Dikkat (${attentionCount})</button>
+          <button type="button" class="mode-tab ${teacherFilter === 'minus3' ? 'is-active' : ''}" data-teacher-filter="minus3">3+ Eksi (${minus3Count})</button>
+          <button type="button" class="mode-tab ${teacherFilter === 'top' ? 'is-active' : ''}" data-teacher-filter="top">En Aktif</button>
         </div>
       </div>
 
-      <div>
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Hızlı Sınıf İşlemleri</h2>
-              <p class="panel-subtitle">${formatDateTR(today)} · ${escapeHTML(activeClass.schedule)}</p>
-            </div>
-          </div>
-          <div class="panel-body" style="display:flex;flex-direction:column;gap:9px;">
-            <button class="btn btn-primary" style="justify-content:flex-start;" data-quick-start-qr>
-              ${icons.qr(16)} QR Yoklama Başlat (1 Dakika)
-            </button>
-            <button class="btn btn-secondary" style="justify-content:flex-start;" data-quick-new-announcement>
-              ${icons.megaphone(16)} Yeni Duyuru Yayınla
-            </button>
-            <button class="btn btn-secondary" style="justify-content:flex-start;" data-quick-new-mission>
-              ${icons.plus(16)} Gruba Yeni Görev Ver
-            </button>
-            <button class="btn btn-secondary" style="justify-content:flex-start;" data-open-group-manager>
-              ${icons.edit(16)} Grup İsimlerini Düzenle
-            </button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Kelime & Fiil Sıralaması</h2>
-              <p class="panel-subtitle">${escapeHTML(activeClass.name)} · En aktif ilk 5 öğrenci</p>
-            </div>
-          </div>
-          <div class="panel-body">
-            <div class="lb-list">
-              ${store
-                .getLeaderboard({ groupId: activeClass.id })
-                .slice(0, 5)
-                .map((row) => {
-                  const posCls = row.position <= 3 ? `pos-${row.position}` : '';
+      ${
+        visible.length === 0
+          ? `<div class="empty-state" style="padding:28px 14px;">
+              <p class="empty-state-title">Bu filtrede öğrenci yok</p>
+              <p class="empty-state-desc">Tüm öğrencileri görmek için “Tümü” sekmesine geçebilirsiniz.</p>
+            </div>`
+          : `<div class="t-student-grid">
+              ${visible
+                .map(({ student, att, pm, verbStats, oxStats, xpInfo, attToday }) => {
+                  const displayName = store.getStudentDisplayName(student);
+                  const netTone = pm.net > 0 ? 'present' : pm.net < 0 ? 'absent' : 'muted';
+                  const attTone = att.rate >= 85 ? 'present' : att.rate >= 70 ? 'late' : 'absent';
                   return `
-                    <button type="button" class="lb-row" style="width:100%;text-align:left;cursor:pointer;" data-open-student="${row.student.id}">
-                      <span class="lb-pos ${posCls} tabular">${row.position}</span>
-                      <span class="lb-name">${escapeHTML(row.displayName)}</span>
-                      <span class="text-xs text-muted">${row.oxfordMastered} klm · ${row.verbMastered} fiil</span>
-                      <span class="lb-xp tabular">${row.xp} XP</span>
+                    <button type="button" class="t-student-card" data-open-student="${student.id}">
+                      <div class="t-student-head">
+                        <span class="avatar-chip" style="${store.getAvatarStyle(student)}">${escapeHTML(getInitials(displayName))}</span>
+                        <div style="min-width:0;flex:1;text-align:left;">
+                          <div class="t-student-name">${escapeHTML(displayName)}</div>
+                          <div class="t-student-sub">
+                            No ${escapeHTML(student.number)}
+                            ${student.canManagePlusMinus ? ' · Yetkili' : ''}
+                            ${attToday === 'present' ? ' · Bugün Geldi' : attToday === 'absent' ? ' · Bugün Yok' : attToday === 'late' ? ' · Geç' : ''}
+                          </div>
+                        </div>
+                        ${
+                          pm.hasThreeMinusAlert
+                            ? `<span class="badge badge-absent tabular">−${pm.minusAlertCount}</span>`
+                            : `<span class="t-chevron">${icons.chevronRight(16)}</span>`
+                        }
+                      </div>
+
+                      <div class="t-metric-row">
+                        <span class="t-metric-pill tone-${attTone}" title="Grup devam oranı">
+                          ${icons.calendar(12)} %${att.rate}
+                        </span>
+                        <span class="t-metric-pill" title="Öğrenilen fiil ve Oxford kelime">
+                          ${icons.bookOpen(12)} ${verbStats.mastered}f · ${oxStats.mastered}k
+                        </span>
+                        <span class="t-metric-pill" title="Toplam çalışma puanı">
+                          ${icons.bookmark(12)} ${xpInfo.xp} XP
+                        </span>
+                        <span class="t-metric-pill tone-${netTone}" title="Net Artı/Eksi">
+                          ${pm.net > 0 ? `+${pm.net}` : pm.net}
+                        </span>
+                      </div>
                     </button>
                   `;
                 })
                 .join('')}
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Irregular Verbs Grup Analizi</h2>
-              <p class="panel-subtitle">4 kalıp grubundaki ortalama</p>
-            </div>
-            <button class="btn btn-ghost btn-sm" data-nav="missions">Matris</button>
-          </div>
-          <div class="panel-body">
-            <div style="display:flex;flex-direction:column;gap:14px;">
-              ${groupAverages
-                .map(
-                  (g) => `
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;">
-                    <span style="font-size:var(--text-sm);font-weight:600;color:var(--ink-primary);">${escapeHTML(g.name)}</span>
-                    <span class="tabular" style="font-size:var(--text-xs);font-weight:700;color:var(--ink-primary);">%${g.average}</span>
-                  </div>
-                  <div class="progress-track" style="height:8px;">
-                    <div class="progress-fill ${getProgressTone(g.average)}" style="width:${g.average}%"></div>
-                  </div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+            </div>`
+      }
+    </section>
   `;
 }
