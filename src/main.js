@@ -19,31 +19,31 @@ import {
 import { getDeviceHash } from './security/deviceFingerprint.js';
 import { renderQrSvg } from './security/qrSvg.js';
 
-import { renderTeacherOverview } from './views/teacherOverview.js';
-import { renderAttendanceView } from './views/attendanceView.js';
-import { renderPlusMinusView } from './views/plusMinusView.js';
-import { renderMissionsView } from './views/missionsView.js';
-import { renderStudentsView } from './views/studentsView.js';
-import { renderStudentNotesView } from './views/studentNotesView.js';
-import { renderDelegateLateView } from './views/delegateLateView.js';
+import { renderTeacherOverview } from './views/teacherOverview.js?v=16';
+import { renderAttendanceView } from './views/attendanceView.js?v=16';
+import { renderPlusMinusView } from './views/plusMinusView.js?v=16';
+import { renderMissionsView } from './views/missionsView.js?v=16';
+import { renderStudentsView } from './views/studentsView.js?v=16';
+import { renderStudentNotesView } from './views/studentNotesView.js?v=16';
+import { renderDelegateLateView } from './views/delegateLateView.js?v=16';
 import {
   renderStudentHomeView,
   renderStudentProfileView,
   renderStudentVerbsStudio,
   buildVerbDeckIds,
-} from './views/studentPortal.js';
+} from './views/studentPortal.js?v=16';
 import {
   renderOxfordStudio,
   loadOxford3000,
   getCachedOxfordList,
   filterOxfordWords,
-} from './views/oxfordView.js';
-import { renderHelpView, detectDefaultMobilePlatform } from './views/helpView.js';
-import { renderGrammarStudio } from './views/grammarView.js';
+} from './views/oxfordView.js?v=16';
+import { renderHelpView, detectDefaultMobilePlatform } from './views/helpView.js?v=16';
+import { renderGrammarStudio } from './views/grammarView.js?v=16';
 import { GRAMMAR_BY_ID } from './data/grammarTopics.js';
-import { renderAnnouncementBar, renderAnnouncementModals } from './components/announcementBar.js';
-import { renderStudentDrawer } from './components/studentDrawer.js';
-import { renderLoginGate } from './components/loginGate.js';
+import { renderAnnouncementBar, renderAnnouncementModals } from './components/announcementBar.js?v=16';
+import { renderStudentDrawer } from './components/studentDrawer.js?v=16';
+import { renderLoginGate } from './components/loginGate.js?v=16';
 
 const THEME_KEY = 'bbt_english_theme_v1';
 
